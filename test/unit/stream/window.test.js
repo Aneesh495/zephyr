@@ -44,6 +44,24 @@ describe("Streaming Window State Manager", () => {
     assert.strictEqual(t3[0].events.length, 1);
   });
 
+  it("floors aligned tumbling windows before the offset and at exact boundaries", () => {
+    const assigner = new TumblingWindowAssigner(10, 3);
+    for (const [timestamp, start] of [[-8n, -17n], [-7n, -7n], [0n, -7n], [2n, -7n], [3n, 3n], [12n, 3n], [13n, 13n]]) {
+      const [window] = assigner.assignWindows(timestamp);
+      assert.equal(window.start, start);
+      assert.equal(window.end, start + 10n);
+      assert.equal(window.covers(timestamp), true);
+    }
+  });
+
+  it("closes a pre-offset event at the next aligned boundary", () => {
+    const manager = new WindowStateManager(new TumblingWindowAssigner(10, 3));
+    const event = { timestamp: 2n, val: 42 };
+    manager.addEvent("key", event);
+    assert.deepEqual(manager.advanceWatermark(2n), []);
+    assert.deepEqual(manager.advanceWatermark(3n).map(({ events }) => events), [[event]]);
+  });
+
   it("assigns events to multiple overlapping sliding windows", () => {
     // 10-second window advancing every 5 seconds
     const assigner = new SlidingWindowAssigner(10000, 5000);
