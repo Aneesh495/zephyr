@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node bin/zephyr-server.js",
     "repl": "node bin/zephyr-repl.js",
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test",
     "test:unit": "node --test test/unit/**/*.test.js",
     "test:integration": "node --test test/integration/**/*.test.js",
     "test:regressions": "node --test test/regressions/**/*.test.js",
