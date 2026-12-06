@@ -1,0 +1,26 @@
+name: Verify tests and package
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['20', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: Install and invoke the packed CLI outside the checkout
+        run: |
+          archive="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+          cd "$(mktemp -d)"
+          npm install --offline --no-audit --no-fund "$RUNNER_TEMP/$archive"
+          ./node_modules/.bin/zephyr --help
