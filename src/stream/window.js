@@ -46,11 +46,14 @@ export class TumblingWindowAssigner extends WindowAssigner {
     super();
     this.sizeMs = BigInt(sizeMs);
     this.offsetMs = BigInt(offsetMs);
+    if (this.sizeMs <= 0n) throw new RangeError("Window size must be positive");
   }
 
   assignWindows(timestamp) {
     const ts = BigInt(timestamp);
-    const start = ts - ((ts - this.offsetMs) % this.sizeMs);
+    // BigInt remainder is signed; floor to the offset-aligned grid.
+    const remainder = (ts - this.offsetMs) % this.sizeMs;
+    const start = ts - (remainder < 0n ? remainder + this.sizeMs : remainder);
     const end = start + this.sizeMs;
     return [new TimeWindow(start, end)];
   }
