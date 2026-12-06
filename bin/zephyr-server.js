@@ -14,7 +14,7 @@ import { TcpServer } from "../src/net/tcp_server.js";
 import { HttpServer } from "../src/net/http_server.js";
 import { WebSocketServer } from "../src/net/ws_server.js";
 import { WorkerPool } from "../src/concurrency/worker_pool.js";
-import { globalMetrics } from "../common/metrics.js";
+import { globalMetrics } from "../src/common/metrics.js";
 
 const DATA_DIR = process.env.ZEPHYR_DATA_DIR || path.join(process.cwd(), "data");
 const TCP_PORT = parseInt(process.env.ZEPHYR_TCP_PORT || "9092", 10);
