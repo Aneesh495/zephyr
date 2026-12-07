@@ -19,7 +19,7 @@
     "bench": "node bench/all_benchmarks.js",
     "audit": "python3 tools/audit_em_dashes.py",
     "chaos": "node tools/chaos_runner.js",
-    "clean": "rm -rf data tmp *.log"
+    "clean": "rm -rf tmp"
   },
   "keywords": [
     "stream-processing",
