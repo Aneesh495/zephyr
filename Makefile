@@ -40,7 +40,7 @@ build-c:
 	fi
 
 clean:
-	@rm -rf data tmp *.log bin/zephyr_ingest build dist *.o *.so *.dylib
+	@rm -rf tmp *.log bin/zephyr_ingest build dist *.o *.so *.dylib
 
 verify: audit test
 	@echo "[VERIFY] All audit checks and automated tests passed with zero defects."
