@@ -34,11 +34,7 @@ function run(script) {
   });
 }
 
-if (command === "server" || command === "start") {
-  run("zephyr-server.js");
-} else if (command === "repl") {
-  run("zephyr-repl.js");
-} else if (command === "--help" || command === "-h" || command === "help") {
+function printHelp() {
   console.log(`
 Zephyr CLI: High-Throughput Distributed Stream-Relational Engine & CEP Kernel
 
@@ -46,9 +42,28 @@ Usage:
   zephyr server       Start server daemon (TCP, HTTP REST, WebSocket, Storage)
   zephyr repl         Launch interactive Stream-SQL terminal
   zephyr --help       Show this guide
+
+Server configuration: ZEPHYR_DATA_DIR, ZEPHYR_TCP_PORT, ZEPHYR_HTTP_PORT.
   `);
-  process.exit(0);
+}
+
+const subcommands = new Map([
+  ["server", "zephyr-server.js"],
+  ["start", "zephyr-server.js"],
+  ["repl", "zephyr-repl.js"],
+]);
+const args = process.argv.slice(3);
+if (["--help", "-h", "help"].includes(command) ||
+    (subcommands.has(command) && args.length === 1 && ["--help", "-h"].includes(args[0]))) {
+  printHelp();
+} else if (subcommands.has(command)) {
+  if (args.length !== 0) {
+    console.error(`Unexpected arguments for '${command}'. Run 'zephyr ${command} --help' for usage.`);
+    process.exitCode = 1;
+  } else {
+    run(subcommands.get(command));
+  }
 } else {
   console.error(`Unknown command: ${command}. Run 'zephyr --help' for usage.`);
-  process.exit(1);
+  process.exitCode = 1;
 }
