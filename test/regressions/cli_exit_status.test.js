@@ -23,3 +23,24 @@ test("the dispatcher preserves a child's signal termination", { skip: process.pl
   assert.equal(terminated.status, null);
   assert.equal(terminated.signal, "SIGTERM");
 });
+
+test("subcommand help and invalid arguments do not start the child", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "zephyr-cli-args-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const launcher = path.join(dir, "zephyr.mjs");
+  copyFileSync(new URL("../../bin/zephyr.js", import.meta.url), launcher);
+  for (const child of ["zephyr-server.js", "zephyr-repl.js"]) {
+    writeFileSync(path.join(dir, child), "process.exit(17);");
+  }
+  for (const command of ["server", "start", "repl"]) {
+    const help = spawnSync(process.execPath, [launcher, command, "--help"], { timeout: 5000, encoding: "utf8" });
+    assert.ifError(help.error);
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /Usage:/);
+
+    const invalid = spawnSync(process.execPath, [launcher, command, "--unknown"], { timeout: 5000, encoding: "utf8" });
+    assert.ifError(invalid.error);
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr, /Unexpected arguments/);
+  }
+});
