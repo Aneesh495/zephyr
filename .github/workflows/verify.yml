@@ -18,6 +18,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Build the native ingest utility
+        run: |
+          make build-c
+          test -x bin/zephyr_ingest
       - name: Install and invoke the packed CLI outside the checkout
         run: |
           archive="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
