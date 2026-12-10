@@ -5,6 +5,8 @@
  */
 
 #include "zephyr_wire.h"
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,8 +22,23 @@ int main(int argc, char **argv) {
     int port = 9092;
     int record_count = 1000;
 
-    if (argc > 1) {
-        record_count = atoi(argv[1]);
+    if (argc == 2 && (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0)) {
+        printf("Usage: %s [positive-record-count] (default: 1000)\n", argv[0]);
+        return 0;
+    }
+    if (argc > 2) {
+        fprintf(stderr, "Usage: %s [positive-record-count]\n", argv[0]);
+        return 2;
+    }
+    if (argc == 2) {
+        char *end;
+        errno = 0;
+        long count = strtol(argv[1], &end, 10);
+        if (errno == ERANGE || end == argv[1] || *end != '\0' || count < 1 || count > INT_MAX) {
+            fprintf(stderr, "Record count must be a positive integer no greater than %d.\n", INT_MAX);
+            return 2;
+        }
+        record_count = (int)count;
     }
 
     printf("[Zephyr C Ingest] Initializing benchmark pipeline for %d records...\n", record_count);
