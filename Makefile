@@ -32,12 +32,13 @@ repl:
 chaos:
 	@node tools/chaos_runner.js
 
-build-c:
-	@if command -v clang >/dev/null 2>&1; then \
-		clang -O3 -Wall -Wextra clients/c/zephyr_wire.c clients/c/zephyr_ingest.c -o bin/zephyr_ingest 2>/dev/null || true; \
-	elif command -v gcc >/dev/null 2>&1; then \
-		gcc -O3 -Wall -Wextra clients/c/zephyr_wire.c clients/c/zephyr_ingest.c -o bin/zephyr_ingest 2>/dev/null || true; \
-	fi
+CC ?= cc
+CFLAGS ?= -O3 -Wall -Wextra
+
+build-c: bin/zephyr_ingest
+
+bin/zephyr_ingest: clients/c/zephyr_wire.c clients/c/zephyr_ingest.c clients/c/zephyr_wire.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $(filter %.c,$^) $(LDLIBS) -o $@
 
 clean:
 	@rm -rf tmp *.log bin/zephyr_ingest build dist *.o *.so *.dylib
