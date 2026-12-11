@@ -29,6 +29,9 @@ export class BoundedOutOfOrderWatermarkGenerator {
    */
   constructor({ maxOutOfOrdernessMs = 5000 } = {}) {
     this.maxOutOfOrdernessMs = BigInt(maxOutOfOrdernessMs);
+    if (this.maxOutOfOrdernessMs < 0n) {
+      throw new RangeError("maxOutOfOrdernessMs must be nonnegative");
+    }
     this.maxObservedTimestamp = 0n;
     this.currentWatermark = 0n;
   }
