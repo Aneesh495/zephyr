@@ -13,6 +13,16 @@ import {
 } from "../../../src/stream/watermark.js";
 
 describe("Watermark Generation & Event Time Engine", () => {
+  it("rejects negative lateness instead of advancing beyond the latest event", () => {
+    assert.throws(
+      () => new BoundedOutOfOrderWatermarkGenerator({ maxOutOfOrdernessMs: -1 }),
+      { name: "RangeError", message: "maxOutOfOrdernessMs must be nonnegative" },
+    );
+    const immediate = new BoundedOutOfOrderWatermarkGenerator({ maxOutOfOrdernessMs: 0 });
+    immediate.onEvent({ timestamp: 5000n });
+    assert.equal(immediate.generateWatermark().timestamp, 5000n);
+  });
+
   it("advances watermark monotonically based on max observed event time minus lateness", () => {
     const gen = new BoundedOutOfOrderWatermarkGenerator({ maxOutOfOrdernessMs: 1000 });
 
