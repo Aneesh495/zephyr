@@ -17,8 +17,20 @@ import { WorkerPool } from "../src/concurrency/worker_pool.js";
 import { globalMetrics } from "../src/common/metrics.js";
 
 const DATA_DIR = process.env.ZEPHYR_DATA_DIR || path.join(process.cwd(), "data");
-const TCP_PORT = parseInt(process.env.ZEPHYR_TCP_PORT || "9092", 10);
-const HTTP_PORT = parseInt(process.env.ZEPHYR_HTTP_PORT || "8080", 10);
+function readPort(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  // parseInt accepts "8080abc" and "80.5", and out-of-range values only fail
+  // later inside listen() with a stack trace. Require a plain integer in range.
+  if (!/^[0-9]+$/.test(raw.trim()) || Number(raw.trim()) > 65535) {
+    console.error("[FATAL] " + name + " must be an integer between 0 and 65535, got " + JSON.stringify(raw));
+    process.exit(1);
+  }
+  return Number(raw.trim());
+}
+
+const TCP_PORT = readPort("ZEPHYR_TCP_PORT", 9092);
+const HTTP_PORT = readPort("ZEPHYR_HTTP_PORT", 8080);
 
 console.log(`
   ========================================================================
