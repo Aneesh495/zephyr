@@ -87,10 +87,15 @@ export class Lexer {
         }
       } else if (ch === "/" && this.pos + 1 < this.len && this.input[this.pos + 1] === "*") {
         // Block comment
+        const commentLine = this.line;
+        const commentCol = this.column;
         this._advance(); // /
         this._advance(); // *
         while (this.pos + 1 < this.len && !(this.input[this.pos] === "*" && this.input[this.pos + 1] === "/")) {
           this._advance();
+        }
+        if (!(this.pos + 1 < this.len && this.input[this.pos] === "*" && this.input[this.pos + 1] === "/")) {
+          throw new Error(`Unterminated block comment at line ${commentLine}, col ${commentCol}`);
         }
         this._advance(); // *
         this._advance(); // /
