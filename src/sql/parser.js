@@ -63,6 +63,18 @@ export class Parser {
    */
   parse() {
     this._expect(TokenType.SELECT);
+    // DISTINCT is not a reserved word, so "SELECT DISTINCT a" used to parse
+    // DISTINCT as a column with alias "a". Treat it as a modifier only when an
+    // expression follows, so a column actually named distinct still works.
+    let distinct = false;
+    const head = this._current();
+    const next = this.tokens[this.pos + 1];
+    if (head.type === TokenType.IDENTIFIER && head.value.toUpperCase() === "DISTINCT" &&
+        next && next.type !== TokenType.FROM && next.type !== TokenType.COMMA &&
+        next.type !== TokenType.EOF && !(next.type === TokenType.IDENTIFIER && next.value.toUpperCase() === "AS")) {
+      this.pos++;
+      distinct = true;
+    }
     const selectList = this._parseSelectList();
 
     this._expect(TokenType.FROM);
@@ -115,7 +127,7 @@ export class Parser {
       );
     }
 
-    return new QueryNode({
+    const query = new QueryNode({
       selectList,
       from,
       join,
@@ -124,6 +136,8 @@ export class Parser {
       window,
       emitMode,
     });
+    query.distinct = distinct;
+    return query;
   }
 
   _parseSelectList() {
