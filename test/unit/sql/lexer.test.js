@@ -66,6 +66,16 @@ describe("Stream-SQL Lexical Analyzer", () => {
     assert.ok(opTypes.includes(TokenType.ARROW));
   });
 
+  it("reads a doubled quote inside a string literal as one quote", () => {
+    // Previously 'it''s' lexed as two separate strings, "it" and "s".
+    const tokens = new Lexer("SELECT 'it''s' FROM t").tokenize();
+    assert.deepStrictEqual(tokens.map((t) => t.type), [TokenType.SELECT, TokenType.STRING, TokenType.FROM, TokenType.IDENTIFIER, TokenType.EOF]);
+    assert.strictEqual(tokens[1].value, "it's");
+    assert.strictEqual(new Lexer("SELECT '''' FROM t").tokenize()[1].value, "'");
+    assert.strictEqual(new Lexer('SELECT "a""b" FROM t').tokenize()[1].value, 'a"b');
+    assert.strictEqual(new Lexer("SELECT '' FROM t").tokenize()[1].value, "");
+  });
+
   it("rejects unterminated block comments", () => {
     // Previously an unclosed /* silently discarded the rest of the input.
     assert.throws(() => new Lexer("SELECT 1 /* never closed").tokenize(), /Unterminated block comment/);
