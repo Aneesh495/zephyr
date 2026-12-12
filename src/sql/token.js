@@ -48,6 +48,9 @@ export const TokenType = Object.freeze({
   IDENTIFIER: "IDENTIFIER",
   NUMBER: "NUMBER",
   STRING: "STRING",
+  TRUE: "TRUE",
+  FALSE: "FALSE",
+  NULL: "NULL",
 
   // Operators & Delimiters
   COMMA: "COMMA",
