@@ -6,7 +6,7 @@
  * required column projection pruning, and window aggregation compilation.
  */
 
-import { LiteralNode, BinaryOpNode, FunctionCallNode, IdentifierNode } from "./ast.js";
+import { LiteralNode, BinaryOpNode, UnaryOpNode, FunctionCallNode, IdentifierNode } from "./ast.js";
 
 export class PhysicalPlan {
   constructor({
@@ -124,6 +124,8 @@ export class QueryOptimizer {
     } else if (node instanceof BinaryOpNode) {
       this._extractColumns(node.left, set);
       this._extractColumns(node.right, set);
+    } else if (node instanceof UnaryOpNode) {
+      this._extractColumns(node.expression, set);
     } else if (node instanceof FunctionCallNode) {
       for (const arg of node.args) {
         this._extractColumns(arg, set);
@@ -140,6 +142,10 @@ export class QueryOptimizer {
 
   _foldConstants(node) {
     if (!node) return null;
+
+    if (node instanceof UnaryOpNode) {
+      return new UnaryOpNode(node.operator, this._foldConstants(node.expression));
+    }
 
     if (node instanceof BinaryOpNode) {
       const left = this._foldConstants(node.left);
