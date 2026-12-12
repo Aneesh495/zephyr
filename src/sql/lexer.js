@@ -87,10 +87,15 @@ export class Lexer {
         }
       } else if (ch === "/" && this.pos + 1 < this.len && this.input[this.pos + 1] === "*") {
         // Block comment
+        const commentLine = this.line;
+        const commentCol = this.column;
         this._advance(); // /
         this._advance(); // *
         while (this.pos + 1 < this.len && !(this.input[this.pos] === "*" && this.input[this.pos + 1] === "/")) {
           this._advance();
+        }
+        if (!(this.pos + 1 < this.len && this.input[this.pos] === "*" && this.input[this.pos + 1] === "/")) {
+          throw new Error(`Unterminated block comment at line ${commentLine}, col ${commentCol}`);
         }
         this._advance(); // *
         this._advance(); // /
@@ -142,6 +147,7 @@ export class Lexer {
       if (ch === "'" || ch === '"') {
         const quote = this._advance();
         let str = "";
+        let closed = false;
         while (this.pos < this.len) {
           if (this._peek() === quote) {
             // SQL escape: a doubled quote inside the literal stands for one quote.
@@ -151,16 +157,21 @@ export class Lexer {
               this._advance();
               continue;
             }
+            this._advance(); // closing quote
+            closed = true;
             break;
           }
           if (this._peek() === "\\") {
             this._advance();
+            if (this.pos >= this.len) break;
             str += this._advance();
           } else {
             str += this._advance();
           }
         }
-        this._advance(); // closing quote
+        if (!closed) {
+          throw new Error(`Unterminated string literal at line ${startLine}, col ${startCol}`);
+        }
         tokens.push(new Token(TokenType.STRING, str, startLine, startCol));
         continue;
       }
