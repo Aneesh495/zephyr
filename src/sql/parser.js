@@ -354,6 +354,18 @@ export class Parser {
       return new LiteralNode(cur.value, "STRING");
     }
 
+    // TRUE, FALSE, and NULL are literals, not column names. The lexer matches
+    // them case-insensitively, and a quoted "true" stays a string.
+    if (cur.type === TokenType.TRUE || cur.type === TokenType.FALSE) {
+      this.pos++;
+      return new LiteralNode(cur.type === TokenType.TRUE, "BOOLEAN");
+    }
+
+    if (cur.type === TokenType.NULL) {
+      this.pos++;
+      return new LiteralNode(null, "NULL");
+    }
+
     if (cur.type === TokenType.IDENTIFIER) {
       this.pos++;
       // Check for function call

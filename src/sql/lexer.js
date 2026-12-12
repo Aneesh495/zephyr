@@ -43,6 +43,9 @@ const KEYWORDS = new Map([
   ["HOUR", TokenType.HOUR],
   ["HOURS", TokenType.HOURS],
   ["MILLIS", TokenType.MILLIS],
+  ["TRUE", TokenType.TRUE],
+  ["FALSE", TokenType.FALSE],
+  ["NULL", TokenType.NULL],
   ["PATTERN", TokenType.PATTERN],
   ["MATCH_RECOGNIZE", TokenType.MATCH_RECOGNIZE],
 ]);
