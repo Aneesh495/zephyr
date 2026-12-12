@@ -68,6 +68,8 @@ export class SlidingWindowAssigner extends WindowAssigner {
     super();
     this.sizeMs = BigInt(sizeMs);
     this.advanceMs = BigInt(advanceMs);
+    if (this.sizeMs <= 0n) throw new RangeError("Window size must be positive");
+    if (this.advanceMs <= 0n) throw new RangeError("Window advance must be positive");
   }
 
   assignWindows(timestamp) {
