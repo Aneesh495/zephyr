@@ -185,7 +185,7 @@ export class HttpServer {
       // Malformed JSON bodies and rejected SQL text are client errors, not server faults.
       const clientError =
         err instanceof SyntaxError ||
-        /^(Syntax Error|Unrecognized token character|Unexpected character|Unterminated)/.test(err.message);
+        /^(Syntax Error|Unrecognized token character|Unexpected character|Unterminated|Malformed numeric literal)/.test(err.message);
       return this._sendJson(res, clientError ? 400 : 500, { error: err.message });
     }
   }
