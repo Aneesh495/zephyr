@@ -124,8 +124,20 @@ export class Lexer {
       // Number
       if (/[0-9]/.test(ch)) {
         let numStr = "";
+        let dots = 0;
         while (this.pos < this.len && /[0-9.]/.test(this._peek())) {
+          if (this._peek() === ".") dots++;
           numStr += this._advance();
+        }
+        // A second decimal point (1.2.3) or a letter glued to the digits (12abc, 1e3)
+        // used to be truncated or split into an alias, silently changing the query.
+        const glued = this.pos < this.len && /[a-zA-Z_]/.test(this._peek());
+        if (dots > 1 || glued) {
+          let bad = numStr;
+          while (this.pos < this.len && /[a-zA-Z0-9_.]/.test(this._peek())) {
+            bad += this._advance();
+          }
+          throw new Error(`Malformed numeric literal '${bad}' at line ${startLine}, col ${startCol}`);
         }
         tokens.push(new Token(TokenType.NUMBER, numStr, startLine, startCol));
         continue;
