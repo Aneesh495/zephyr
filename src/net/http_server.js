@@ -182,7 +182,11 @@ export class HttpServer {
       // 404 Not Found
       return this._sendJson(res, 404, { error: `Endpoint ${pathname} not found` });
     } catch (err) {
-      return this._sendJson(res, 500, { error: err.message });
+      // Malformed JSON bodies and rejected SQL text are client errors, not server faults.
+      const clientError =
+        err instanceof SyntaxError ||
+        /^(Syntax Error|Unrecognized token character|Unexpected character|Unterminated)/.test(err.message);
+      return this._sendJson(res, clientError ? 400 : 500, { error: err.message });
     }
   }
 
