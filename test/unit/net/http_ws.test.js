@@ -121,4 +121,21 @@ describe("RESTful HTTP Ingestion & Management Gateway", () => {
     assert.strictEqual(sqlRes.body.plan.isAggregate, true);
     assert.strictEqual(sqlRes.body.plan.window.windowType, "TUMBLING");
   });
+
+  it("answers malformed SQL and JSON on POST /api/v1/sql with 400", async () => {
+    const post = (body) => httpRequest(
+      { hostname: "127.0.0.1", port: PORT, path: "/api/v1/sql", method: "POST", headers: { "Content-Type": "application/json" } },
+      body
+    );
+    // Previously these client mistakes were reported as HTTP 500.
+    const badSql = await post({ query: "SELECT a FROM" });
+    assert.strictEqual(badSql.status, 400);
+    assert.match(badSql.body.error, /Syntax Error/);
+    const badChar = await post({ query: "SELECT `x` FROM t" });
+    assert.strictEqual(badChar.status, 400);
+    const badJson = await post("not json");
+    assert.strictEqual(badJson.status, 400);
+    const ok = await post({ query: "SELECT a FROM t" });
+    assert.strictEqual(ok.status, 200);
+  });
 });
