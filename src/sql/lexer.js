@@ -192,7 +192,27 @@ export class Lexer {
       this._advance();
       switch (ch) {
         case ",": tokens.push(new Token(TokenType.COMMA, ",", startLine, startCol)); break;
-        case ".": tokens.push(new Token(TokenType.DOT, ".", startLine, startCol)); break;
+        case ".":
+          // A decimal can start with the point, as in ".5". A dot followed by
+          // anything else stays member access, as in "s.a".
+          if (this.pos < this.len && /[0-9]/.test(this._peek())) {
+            let numStr = ".";
+            while (this.pos < this.len && /[0-9.]/.test(this._peek())) {
+              numStr += this._advance();
+            }
+            const glued = this.pos < this.len && /[a-zA-Z_]/.test(this._peek());
+            if (numStr.slice(1).includes(".") || glued) {
+              let bad = numStr;
+              while (this.pos < this.len && /[a-zA-Z0-9_.]/.test(this._peek())) {
+                bad += this._advance();
+              }
+              throw new Error("Malformed numeric literal '" + bad + "' at line " + startLine + ", col " + startCol);
+            }
+            tokens.push(new Token(TokenType.NUMBER, numStr, startLine, startCol));
+            break;
+          }
+          tokens.push(new Token(TokenType.DOT, ".", startLine, startCol));
+          break;
         case "(": tokens.push(new Token(TokenType.LPAREN, "(", startLine, startCol)); break;
         case ")": tokens.push(new Token(TokenType.RPAREN, ")", startLine, startCol)); break;
         case ";": tokens.push(new Token(TokenType.SEMICOLON, ";", startLine, startCol)); break;
