@@ -150,6 +150,13 @@ export class Lexer {
         let closed = false;
         while (this.pos < this.len) {
           if (this._peek() === quote) {
+            // SQL escape: a doubled quote inside the literal stands for one quote.
+            if (this.pos + 1 < this.len && this.input[this.pos + 1] === quote) {
+              str += quote;
+              this._advance();
+              this._advance();
+              continue;
+            }
             this._advance(); // closing quote
             closed = true;
             break;
