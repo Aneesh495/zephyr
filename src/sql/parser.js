@@ -265,12 +265,20 @@ export class Parser {
   }
 
   _parseAnd() {
-    let left = this._parseComparison();
+    let left = this._parseNot();
     while (this._match(TokenType.AND)) {
-      const right = this._parseComparison();
+      const right = this._parseNot();
       left = new BinaryOpNode(left, "AND", right);
     }
     return left;
+  }
+
+  _parseNot() {
+    // NOT binds less tightly than comparisons, so "NOT a = 1" means "NOT (a = 1)".
+    if (this._match(TokenType.NOT)) {
+      return new UnaryOpNode("NOT", this._parseNot());
+    }
+    return this._parseComparison();
   }
 
   _parseComparison() {
