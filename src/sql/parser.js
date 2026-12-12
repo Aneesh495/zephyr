@@ -108,6 +108,12 @@ export class Parser {
     }
 
     this._match(TokenType.SEMICOLON);
+    if (this._current().type !== TokenType.EOF) {
+      const cur = this._current();
+      throw new Error(
+        `Syntax Error at line ${cur.line}, col ${cur.column}: Unexpected ${cur.type} (${cur.value}) after end of query.`
+      );
+    }
 
     return new QueryNode({
       selectList,

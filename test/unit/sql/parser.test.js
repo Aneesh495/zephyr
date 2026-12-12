@@ -98,4 +98,14 @@ describe("Stream-SQL Recursive-Descent Parser", () => {
     assert.strictEqual(expr.right.left.value, 3);
     assert.strictEqual(expr.right.right.value, 4);
   });
+
+  it("rejects tokens left over after the end of a query", () => {
+    const parse = (sql) => new Parser(new Lexer(sql).tokenize()).parse();
+    // Previously trailing garbage and a second statement were silently ignored.
+    assert.throws(() => parse("SELECT a FROM t garbage here"), /after end of query/);
+    assert.throws(() => parse("SELECT a FROM t; SELECT b FROM u;"), /after end of query/);
+    assert.throws(() => parse("SELECT a FROM t;;"), /after end of query/);
+    assert.strictEqual(parse("SELECT a FROM t;").from, "t");
+    assert.strictEqual(parse("SELECT a FROM t").from, "t");
+  });
 });
