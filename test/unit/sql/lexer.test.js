@@ -65,4 +65,13 @@ describe("Stream-SQL Lexical Analyzer", () => {
     assert.ok(opTypes.includes(TokenType.GTE));
     assert.ok(opTypes.includes(TokenType.ARROW));
   });
+
+  it("rejects unterminated block comments", () => {
+    // Previously an unclosed /* silently discarded the rest of the input.
+    assert.throws(() => new Lexer("SELECT 1 /* never closed").tokenize(), /Unterminated block comment/);
+    assert.throws(() => new Lexer("/* only a comment").tokenize(), /Unterminated block comment/);
+    assert.throws(() => new Lexer("SELECT 1 /* ends with star *").tokenize(), /Unterminated block comment/);
+    const tokens = new Lexer("SELECT 1 /* closed */ FROM t").tokenize();
+    assert.deepStrictEqual(tokens.map((t) => t.type), [TokenType.SELECT, TokenType.NUMBER, TokenType.FROM, TokenType.IDENTIFIER, TokenType.EOF]);
+  });
 });
