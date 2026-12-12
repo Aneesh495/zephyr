@@ -140,8 +140,18 @@ export class HttpServer {
       if (method === "GET" && readMatch) {
         const topic = readMatch[1];
         const partition = parseInt(readMatch[2], 10);
-        const offset = BigInt(url.searchParams.get("offset") || "0");
-        const limit = parseInt(url.searchParams.get("limit") || "50", 10);
+        const offsetText = url.searchParams.get("offset");
+        const limitText = url.searchParams.get("limit");
+        // Invalid offsets used to return an empty list (offset=-5) or leak a
+        // BigInt conversion error, and invalid limits used to return no records.
+        if (offsetText !== null && !/^[0-9]+$/.test(offsetText)) {
+          return this._sendJson(res, 400, { error: "offset must be a non-negative integer" });
+        }
+        if (limitText !== null && (!/^[0-9]+$/.test(limitText) || Number(limitText) < 1)) {
+          return this._sendJson(res, 400, { error: "limit must be a positive integer" });
+        }
+        const offset = BigInt(offsetText || "0");
+        const limit = limitText === null ? 50 : Number(limitText);
 
         const records = this.storageEngine.read(topic, partition, offset, limit);
         const serialized = records.map((r) => ({
