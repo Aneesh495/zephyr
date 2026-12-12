@@ -65,4 +65,15 @@ describe("Stream-SQL Lexical Analyzer", () => {
     assert.ok(opTypes.includes(TokenType.GTE));
     assert.ok(opTypes.includes(TokenType.ARROW));
   });
+
+  it("rejects unterminated string literals", () => {
+    // Previously the missing closing quote was ignored and the rest of the input became the string.
+    assert.throws(() => new Lexer("SELECT 'abc FROM t").tokenize(), /Unterminated string literal/);
+    assert.throws(() => new Lexer("SELECT 'abc").tokenize(), /Unterminated string literal/);
+    // A trailing backslash used to append the text "null" to the value.
+    assert.throws(() => new Lexer("SELECT 'abc\\").tokenize(), /Unterminated string literal/);
+    const tokens = new Lexer("SELECT 'a\\'b' FROM t").tokenize();
+    assert.strictEqual(tokens[1].value, "a'b");
+    assert.strictEqual(new Lexer("SELECT '' FROM t").tokenize()[1].value, "");
+  });
 });
