@@ -117,6 +117,14 @@ export class HttpServer {
       if (method === "POST" && produceMatch) {
         const topic = produceMatch[1];
         const body = await this._readBody(req);
+        // An empty body, a JSON array, or an object without "value" used to be
+        // appended as the literal text "undefined".
+        if (body === null || typeof body !== "object" || Array.isArray(body)) {
+          return this._sendJson(res, 400, { error: "Produce body must be a JSON object" });
+        }
+        if (!Object.hasOwn(body, "value") || body.value === undefined) {
+          return this._sendJson(res, 400, { error: "Missing value field in request body" });
+        }
         const { key, value, partition } = body;
 
         const result = this.storageEngine.append(topic, {
