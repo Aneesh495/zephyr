@@ -127,10 +127,25 @@ export class HttpServer {
         }
         const { key, value, partition } = body;
 
-        const result = this.storageEngine.append(topic, {
-          key,
-          value: typeof value === "object" ? JSON.stringify(value) : String(value),
-        }, partition);
+        // A partition that cannot name a log is a client error. It used to
+        // surface as HTTP 500 ("Partition -1 not found", including string "1").
+        if (partition !== undefined && partition !== null &&
+            !(typeof partition === "number" && Number.isInteger(partition) && partition >= 0)) {
+          return this._sendJson(res, 400, { error: "partition must be a non-negative integer" });
+        }
+
+        let result;
+        try {
+          result = this.storageEngine.append(topic, {
+            key,
+            value: typeof value === "object" ? JSON.stringify(value) : String(value),
+          }, partition ?? undefined);
+        } catch (err) {
+          if (/^Partition .* not found in topic /.test(err.message)) {
+            return this._sendJson(res, 400, { error: err.message });
+          }
+          throw err;
+        }
 
         globalMetrics.counter("zephyr_records_produced_total").inc(1);
 
