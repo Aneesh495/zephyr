@@ -98,6 +98,13 @@ export class Parser {
       }
     }
 
+    // HAVING is a reserved word and QueryNode already stores it, but the clause
+    // was never parsed, so any HAVING query failed as an unexpected token.
+    let having = null;
+    if (this._match(TokenType.HAVING)) {
+      having = this._parseExpression();
+    }
+
     let emitMode = "CHANGES";
     if (this._match(TokenType.EMIT)) {
       if (this._match(TokenType.CHANGES)) {
@@ -122,6 +129,7 @@ export class Parser {
       where,
       groupBy,
       window,
+      having,
       emitMode,
     });
   }
