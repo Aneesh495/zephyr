@@ -147,15 +147,24 @@ export class Lexer {
       if (ch === "'" || ch === '"') {
         const quote = this._advance();
         let str = "";
-        while (this.pos < this.len && this._peek() !== quote) {
+        let closed = false;
+        while (this.pos < this.len) {
+          if (this._peek() === quote) {
+            this._advance(); // closing quote
+            closed = true;
+            break;
+          }
           if (this._peek() === "\\") {
             this._advance();
+            if (this.pos >= this.len) break;
             str += this._advance();
           } else {
             str += this._advance();
           }
         }
-        this._advance(); // closing quote
+        if (!closed) {
+          throw new Error(`Unterminated string literal at line ${startLine}, col ${startCol}`);
+        }
         tokens.push(new Token(TokenType.STRING, str, startLine, startCol));
         continue;
       }
