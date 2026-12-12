@@ -310,12 +310,26 @@ export class Parser {
     return left;
   }
 
+  _parseUnary() {
+    // Unary plus and minus bind tighter than * and /, so "-a * b" negates a.
+    if (this._current().type === TokenType.PLUS || this._current().type === TokenType.MINUS) {
+      const op = this._current();
+      this.pos++;
+      const operand = this._parseUnary();
+      if (op.type === TokenType.PLUS) {
+        return operand;
+      }
+      return new UnaryOpNode("-", operand);
+    }
+    return this._parsePrimary();
+  }
+
   _parseMultiplicative() {
-    let left = this._parsePrimary();
+    let left = this._parseUnary();
     while (this._current().type === TokenType.STAR || this._current().type === TokenType.SLASH) {
       const op = this._current().value;
       this.pos++;
-      const right = this._parsePrimary();
+      const right = this._parseUnary();
       left = new BinaryOpNode(left, op, right);
     }
     return left;
