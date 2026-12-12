@@ -74,4 +74,15 @@ describe("Streaming Window State Manager", () => {
     assert.ok(spans.includes("0-10000"));
     assert.ok(spans.includes("5000-15000"));
   });
+
+  it("rejects nonpositive sliding window size and advance", () => {
+    // A negative advance used to walk window starts downward forever and exhaust memory.
+    for (const advance of [0, -1, -5000]) {
+      assert.throws(() => new SlidingWindowAssigner(10000, advance), /Window advance must be positive/);
+    }
+    for (const size of [0, -1, -10000]) {
+      assert.throws(() => new SlidingWindowAssigner(size, 5000), /Window size must be positive/);
+    }
+    assert.strictEqual(new SlidingWindowAssigner(10000, 5000).assignWindows(6000n).length, 2);
+  });
 });
