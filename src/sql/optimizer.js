@@ -144,7 +144,11 @@ export class QueryOptimizer {
     if (!node) return null;
 
     if (node instanceof UnaryOpNode) {
-      return new UnaryOpNode(node.operator, this._foldConstants(node.expression));
+      const operand = this._foldConstants(node.expression);
+      if (node.operator === "-" && operand instanceof LiteralNode && operand.literalType === "NUMBER") {
+        return new LiteralNode(-operand.value, "NUMBER");
+      }
+      return new UnaryOpNode(node.operator, operand);
     }
 
     if (node instanceof BinaryOpNode) {
