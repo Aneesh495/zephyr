@@ -20,7 +20,7 @@ export class ZephyrConsumer {
     this.pollIntervalMs = pollIntervalMs;
 
     this.currentOffset = 0n;
-    this.isPolling = false;
+    this._pollTail = Promise.resolve();
     this.isClosed = false;
   }
 
@@ -30,7 +30,14 @@ export class ZephyrConsumer {
    * @param {number} [maxRecords=50]
    * @returns {Promise<Array<object>>}
    */
-  async poll(maxRecords = 50) {
+  poll(maxRecords = 50) {
+    // Wait for the previous poll to settle before reading its cursor.
+    const pending = this._pollTail.then(() => this._fetch(maxRecords));
+    this._pollTail = pending.then(() => undefined, () => undefined);
+    return pending;
+  }
+
+  async _fetch(maxRecords) {
     if (this.isClosed) return [];
 
     const reply = await this.tcpClient.sendRpc({
