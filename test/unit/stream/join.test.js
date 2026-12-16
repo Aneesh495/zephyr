@@ -44,4 +44,21 @@ describe("Temporal Stream-to-Stream Equi-Join", () => {
     const matches = join.processRight({ id: "item-1", timestamp: 5000n });
     assert.strictEqual(matches.length, 0);
   });
+
+  it("evicts records before a nonpositive cutoff but retains the inclusive boundary", () => {
+    for (const watermark of [-5n, 5n]) {
+      const join = new StreamJoinOperator({ withinMs: 5 });
+      const cutoff = watermark - 5n;
+      for (const [key, timestamp] of [["expired", cutoff - 1n], ["boundary", cutoff]]) {
+        join.processLeft({ key, timestamp });
+        join.processRight({ key, timestamp });
+      }
+
+      join.evictExpired(watermark);
+      assert.equal(join.leftBuffer.has("expired"), false);
+      assert.equal(join.rightBuffer.has("expired"), false);
+      assert.equal(join.processRight({ key: "boundary", timestamp: watermark }).length, 1);
+      assert.equal(join.processLeft({ key: "boundary", timestamp: watermark }).length, 2);
+    }
+  });
 });
