@@ -66,3 +66,29 @@ describe("T-Digest Streaming Quantiles & Incremental Accumulators", () => {
     assert.ok(Math.abs(p99 - 9900) <= 100, `P99 expected ~9900, got ${p99}`);
   });
 });
+
+describe("T-Digest numeric input contract", () => {
+  it("rejects observations that would corrupt the digest's ranks", () => {
+    for (const [value, weight] of [[NaN, 1], [Infinity, 1], [80, 0], [80, -1], [80, Infinity]]) {
+      const digest = new TDigest();
+      digest.add(10);
+      assert.throws(() => digest.add(value, weight), RangeError);
+      digest.add("30", "2");
+      assert.equal(digest.quantile(1), 30);
+      assert.equal(digest.totalWeight, 3);
+    }
+  });
+
+  it("rejects non-finite compression and out-of-range quantiles", () => {
+    for (const delta of [0, -10, NaN, Infinity]) {
+      assert.throws(() => new TDigest(delta), RangeError);
+    }
+    const digest = new TDigest();
+    digest.add(10);
+    for (const q of [-0.1, 1.1, NaN, Infinity]) {
+      assert.throws(() => digest.quantile(q), RangeError);
+    }
+    assert.equal(digest.quantile(0), 10);
+    assert.equal(digest.quantile(1), 10);
+  });
+});
