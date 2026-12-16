@@ -18,7 +18,11 @@ export class TDigest {
    * @param {number} [delta=100] Compression parameter governing accuracy vs memory
    */
   constructor(delta = 100) {
-    this.delta = delta;
+    const compression = Number(delta);
+    if (!Number.isFinite(compression) || compression <= 0) {
+      throw new RangeError("T-Digest compression must be finite and positive");
+    }
+    this.delta = compression;
     /** @type {Array<Centroid>} */
     this.centroids = [];
     this.totalWeight = 0;
@@ -33,7 +37,12 @@ export class TDigest {
    * @param {number} [weight=1]
    */
   add(value, weight = 1) {
-    this.buffer.push(new Centroid(Number(value), Number(weight)));
+    const mean = Number(value);
+    const count = Number(weight);
+    if (!Number.isFinite(mean) || !Number.isFinite(count) || count <= 0) {
+      throw new RangeError("T-Digest requires a finite observation and a positive finite weight");
+    }
+    this.buffer.push(new Centroid(mean, count));
     if (this.buffer.length >= this.bufferLimit) {
       this.compress();
     }
@@ -88,6 +97,10 @@ export class TDigest {
    * @returns {number} Estimated value
    */
   quantile(q) {
+    const fraction = Number(q);
+    if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
+      throw new RangeError("T-Digest quantile must be between 0 and 1");
+    }
     if (this.buffer.length > 0) {
       this.compress();
     }
@@ -100,7 +113,7 @@ export class TDigest {
       return this.centroids[0].mean;
     }
 
-    const rank = q * this.totalWeight;
+    const rank = fraction * this.totalWeight;
     let currentWeight = 0;
 
     for (let i = 0; i < this.centroids.length; i++) {
