@@ -118,7 +118,6 @@ export class StreamJoinOperator {
    */
   evictExpired(watermark) {
     const cutoff = BigInt(watermark) - this.withinMs;
-    if (cutoff <= 0n) return;
 
     for (const [key, list] of this.leftBuffer) {
       const filtered = list.filter((e) => BigInt(e.timestamp) >= cutoff);
