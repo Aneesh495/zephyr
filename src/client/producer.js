@@ -23,6 +23,7 @@ export class ZephyrProducer {
     /** @type {Array<{ topic: string, key: *, value: *, partition: number, resolve: Function, reject: Function }>} */
     this.buffer = [];
     this.flushTimer = null;
+    this.pendingFlushes = new Set();
     this.isClosed = false;
   }
 
@@ -62,7 +63,16 @@ export class ZephyrProducer {
 
     const currentBatch = this.buffer;
     this.buffer = [];
+    const work = this._flushBatch(currentBatch);
+    this.pendingFlushes.add(work);
+    try {
+      await work;
+    } finally {
+      this.pendingFlushes.delete(work);
+    }
+  }
 
+  async _flushBatch(currentBatch) {
     for (const item of currentBatch) {
       try {
         const reply = await this.tcpClient.sendRpc(
@@ -84,5 +94,6 @@ export class ZephyrProducer {
   async close() {
     this.isClosed = true;
     await this.flush();
+    await Promise.all(this.pendingFlushes);
   }
 }
