@@ -6,6 +6,15 @@
  * are constrained to minimal size for sub-percentile accuracy (P99, P99.9).
  */
 
+// Stay inside the interval without multiplying a large value by a raw
+// sample weight or subtracting opposite-signed extremes.
+function lerp(start, end, fraction) {
+  if ((start < 0) !== (end < 0)) {
+    return (1 - fraction) * start + fraction * end;
+  }
+  return start + fraction * (end - start);
+}
+
 class Centroid {
   constructor(mean, weight) {
     this.mean = mean;
@@ -75,7 +84,7 @@ export class TDigest {
 
       if (proposedWeight <= Math.max(1, maxWeight)) {
         // Merge into current centroid
-        const combinedMean = (current.mean * current.weight + next.mean * next.weight) / proposedWeight;
+        const combinedMean = lerp(current.mean, next.mean, next.weight / proposedWeight);
         current.mean = combinedMean;
         current.weight = proposedWeight;
       } else {
@@ -125,7 +134,7 @@ export class TDigest {
         const prev = this.centroids[i - 1];
         // Linear interpolation between adjacent centroid means
         const fraction = (rank - currentWeight) / c.weight;
-        return prev.mean + fraction * (c.mean - prev.mean);
+        return lerp(prev.mean, c.mean, fraction);
       }
 
       currentWeight = nextWeight;
