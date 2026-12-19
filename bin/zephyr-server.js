@@ -16,6 +16,23 @@ import { WebSocketServer } from "../src/net/ws_server.js";
 import { WorkerPool } from "../src/concurrency/worker_pool.js";
 import { globalMetrics } from "../src/common/metrics.js";
 
+// Direct invocations such as `zephyr-server --help` used to ignore their
+// arguments and start anyway. The dispatcher only guards `zephyr server --help`.
+const cliArgs = process.argv.slice(2);
+if (cliArgs.length === 1 && ["--help", "-h"].includes(cliArgs[0])) {
+  console.log(`Usage: zephyr-server
+
+Start the Zephyr server daemon (TCP, HTTP REST, WebSocket, Storage).
+
+Server configuration: ZEPHYR_DATA_DIR, ZEPHYR_TCP_PORT, ZEPHYR_HTTP_PORT.`);
+  process.exit(0);
+}
+if (cliArgs.length > 0) {
+  console.error(`Unexpected arguments for 'zephyr-server': ${cliArgs.join(" ")}. Run 'zephyr-server --help' for usage.`);
+  process.exit(1);
+}
+
+
 const DATA_DIR = process.env.ZEPHYR_DATA_DIR || path.join(process.cwd(), "data");
 function readPort(name, fallback) {
   const raw = process.env[name];
