@@ -12,6 +12,21 @@ import { Parser } from "../src/sql/parser.js";
 import { QueryOptimizer } from "../src/sql/optimizer.js";
 import { globalMetrics } from "../src/common/metrics.js";
 
+// Direct invocations such as `zephyr-server --help` used to ignore their
+// arguments and start anyway. The dispatcher only guards `zephyr server --help`.
+const cliArgs = process.argv.slice(2);
+if (cliArgs.length === 1 && ["--help", "-h"].includes(cliArgs[0])) {
+  console.log(`Usage: zephyr-repl
+
+Launch the interactive Stream-SQL terminal.`);
+  process.exit(0);
+}
+if (cliArgs.length > 0) {
+  console.error(`Unexpected arguments for 'zephyr-repl': ${cliArgs.join(" ")}. Run 'zephyr-repl --help' for usage.`);
+  process.exit(1);
+}
+
+
 const optimizer = new QueryOptimizer();
 
 console.log(`
