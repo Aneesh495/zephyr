@@ -18,7 +18,7 @@ function start(env) {
     let output = "";
     let started = false;
     const timer = setTimeout(() => {
-      if (started) child.kill("SIGTERM");
+      child.kill("SIGKILL");
     }, 4000);
     const onData = (chunk) => {
       output += chunk.toString();
