@@ -92,8 +92,6 @@ async function main() {
     wsServer.broadcastMetrics(globalMetrics.snapshot());
   }, 1000).unref();
 
-  console.log(`[Zephyr Kernel] Engine online and ready for high-throughput stream ingestion.`);
-
   const shutdown = async () => {
     console.log(`\n[Zephyr Kernel] Initiating graceful shutdown sequence...`);
     await tcpServer.close();
@@ -106,6 +104,8 @@ async function main() {
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+
+  console.log(`[Zephyr Kernel] Engine online and ready for high-throughput stream ingestion.`);
 }
 
 main().catch((err) => {
