@@ -57,6 +57,8 @@ describe("server port validation", () => {
   it("starts on a valid configured port", async () => {
     const result = await start({ ZEPHYR_HTTP_PORT: "0", ZEPHYR_TCP_PORT: "0" });
     assert.equal(result.started, true);
-    assert.match(result.output, /listening on http:\/\/127\.0\.0\.1:[0-9]+/);
+    assert.equal(result.code, 0);
+    assert.match(result.output, /TCP binary wire gateway listening on 127\.0\.0\.1:[1-9][0-9]*/);
+    assert.match(result.output, /listening on http:\/\/127\.0\.0\.1:[1-9][0-9]*/);
   });
 });
