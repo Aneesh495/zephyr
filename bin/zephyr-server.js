@@ -78,14 +78,14 @@ async function main() {
   console.log(`[Zephyr Network] Starting binary TCP server on port ${TCP_PORT}...`);
   const tcpServer = new TcpServer({ storageEngine, port: TCP_PORT });
   await tcpServer.start();
-  console.log(`[Zephyr Network] TCP binary wire gateway listening on 127.0.0.1:${TCP_PORT}`);
+  console.log(`[Zephyr Network] TCP binary wire gateway listening on 127.0.0.1:${tcpServer.server.address().port}`);
 
   console.log(`[Zephyr Network] Starting HTTP REST & WebSocket gateway on port ${HTTP_PORT}...`);
   const httpServer = new HttpServer({ storageEngine, port: HTTP_PORT });
   await httpServer.start();
 
   const wsServer = new WebSocketServer(httpServer.server);
-  console.log(`[Zephyr Network] HTTP REST API & Web Dashboard listening on http://127.0.0.1:${HTTP_PORT}`);
+  console.log(`[Zephyr Network] HTTP REST API & Web Dashboard listening on http://127.0.0.1:${httpServer.server.address().port}`);
 
   // Broadcast telemetry metrics to connected WebSocket clients every second
   setInterval(() => {
