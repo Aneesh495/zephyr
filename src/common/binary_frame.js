@@ -67,24 +67,24 @@ export function encodeFrame(record) {
   // Normalize key bytes
   let keyBuf = Buffer.alloc(0);
   if (record.key != null) {
-    keyBuf = Buffer.isBuffer(record.key)
-      ? record.key
+    keyBuf = record.key instanceof Uint8Array
+      ? Buffer.from(record.key.buffer, record.key.byteOffset, record.key.byteLength)
       : Buffer.from(typeof record.key === "string" ? record.key : JSON.stringify(record.key));
   }
 
   // Normalize metadata bytes
   let metaBuf = Buffer.alloc(0);
   if (record.metadata != null) {
-    metaBuf = Buffer.isBuffer(record.metadata)
-      ? record.metadata
+    metaBuf = record.metadata instanceof Uint8Array
+      ? Buffer.from(record.metadata.buffer, record.metadata.byteOffset, record.metadata.byteLength)
       : Buffer.from(typeof record.metadata === "string" ? record.metadata : JSON.stringify(record.metadata));
   }
 
   // Normalize value bytes
   let valBuf = Buffer.alloc(0);
   if (record.value != null) {
-    valBuf = Buffer.isBuffer(record.value)
-      ? record.value
+    valBuf = record.value instanceof Uint8Array
+      ? Buffer.from(record.value.buffer, record.value.byteOffset, record.value.byteLength)
       : Buffer.from(typeof record.value === "string" ? record.value : JSON.stringify(record.value));
   }
 
@@ -143,6 +143,9 @@ export function encodeFrame(record) {
  * @returns {object} Decoded record object with parsed components and total byte length
  */
 export function decodeFrame(buffer, startOffset = 0) {
+  if (!Buffer.isBuffer(buffer) && buffer instanceof Uint8Array) {
+    buffer = Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
   const available = buffer.length - startOffset;
   if (available < HEADER_SIZE) {
     throw new Error(`Incomplete frame header: available ${available} bytes, required ${HEADER_SIZE}`);
