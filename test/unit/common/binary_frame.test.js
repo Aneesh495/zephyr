@@ -131,3 +131,23 @@ describe("64-Byte Aligned Binary Wire Frame Codec", () => {
     );
   });
 });
+
+it("round-trips Uint8Array views as bytes instead of JSON objects", () => {
+  const backing = Uint8Array.from([99, 0, 255, 17, 99]);
+  const view = backing.subarray(1, 4);
+  const encoded = encodeFrame({ key: view, metadata: view, value: view });
+  const result = decodeFrame(encoded);
+  for (const field of ["key", "metadata", "value"]) {
+    assert.deepEqual([...result[field]], [0, 255, 17]);
+  }
+});
+
+it("decodes typed array views with nonzero backing offsets", () => {
+  const frame = encodeFrame({ key: "x", value: "hello" });
+  const backing = new Uint8Array(frame.length + 6);
+  backing.set(frame, 3);
+  const result = decodeFrame(backing.subarray(3, 3 + frame.length));
+  assert.equal(result.key.toString(), "x");
+  assert.equal(result.value.toString(), "hello");
+  assert.equal(result.totalBytes, frame.length);
+});
