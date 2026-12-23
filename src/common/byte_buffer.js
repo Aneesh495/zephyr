@@ -45,6 +45,12 @@ export class ByteBuffer {
     this.capacity = nextCapacity;
   }
 
+  _requireReadable(bytes) {
+    if (bytes > this.writeCursor - this.readCursor) {
+      throw new RangeError("ByteBuffer read exceeds written data");
+    }
+  }
+
   writeUint8(val) {
     this.ensureCapacity(1);
     this.buffer.writeUInt8(val, this.writeCursor);
@@ -53,6 +59,7 @@ export class ByteBuffer {
   }
 
   readUint8() {
+    this._requireReadable(1);
     const val = this.buffer.readUInt8(this.readCursor);
     this.readCursor += 1;
     return val;
@@ -66,6 +73,7 @@ export class ByteBuffer {
   }
 
   readUint16LE() {
+    this._requireReadable(2);
     const val = this.buffer.readUInt16LE(this.readCursor);
     this.readCursor += 2;
     return val;
@@ -79,6 +87,7 @@ export class ByteBuffer {
   }
 
   readUint32LE() {
+    this._requireReadable(4);
     const val = this.buffer.readUInt32LE(this.readCursor);
     this.readCursor += 4;
     return val;
@@ -92,6 +101,7 @@ export class ByteBuffer {
   }
 
   readInt32LE() {
+    this._requireReadable(4);
     const val = this.buffer.readInt32LE(this.readCursor);
     this.readCursor += 4;
     return val;
@@ -105,6 +115,7 @@ export class ByteBuffer {
   }
 
   readBigInt64LE() {
+    this._requireReadable(8);
     const val = this.buffer.readBigInt64LE(this.readCursor);
     this.readCursor += 8;
     return val;
@@ -118,6 +129,7 @@ export class ByteBuffer {
   }
 
   readBigUInt64LE() {
+    this._requireReadable(8);
     const val = this.buffer.readBigUInt64LE(this.readCursor);
     this.readCursor += 8;
     return val;
@@ -131,6 +143,7 @@ export class ByteBuffer {
   }
 
   readFloat64LE() {
+    this._requireReadable(8);
     const val = this.buffer.readDoubleLE(this.readCursor);
     this.readCursor += 8;
     return val;
@@ -157,20 +170,22 @@ export class ByteBuffer {
    * @returns {number}
    */
   readVarint32() {
+    const start = this.readCursor;
     let result = 0;
-    let shift = 0;
-    while (true) {
-      const byte = this.readUint8();
-      result |= (byte & 0x7F) << shift;
-      if ((byte & 0x80) === 0) {
-        break;
+    try {
+      for (let shift = 0; shift <= 28; shift += 7) {
+        const byte = this.readUint8();
+        if (shift === 28 && byte > 0x0f) {
+          throw new RangeError("Varint32 overflow");
+        }
+        result |= (byte & 0x7f) << shift;
+        if ((byte & 0x80) === 0) return result >>> 0;
       }
-      shift += 7;
-      if (shift >= 35) {
-        throw new Error("Varint32 overflow: more than 5 bytes in stream");
-      }
+    } catch (error) {
+      this.readCursor = start;
+      throw error;
     }
-    return result >>> 0;
+    throw new RangeError("Varint32 overflow");
   }
 
   /**
@@ -191,10 +206,17 @@ export class ByteBuffer {
    * @returns {string}
    */
   readString() {
-    const length = this.readVarint32();
-    const str = this.buffer.toString("utf8", this.readCursor, this.readCursor + length);
-    this.readCursor += length;
-    return str;
+    const start = this.readCursor;
+    try {
+      const length = this.readVarint32();
+      this._requireReadable(length);
+      const str = this.buffer.toString("utf8", this.readCursor, this.readCursor + length);
+      this.readCursor += length;
+      return str;
+    } catch (error) {
+      this.readCursor = start;
+      throw error;
+    }
   }
 
   /**
