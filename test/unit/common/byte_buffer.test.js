@@ -79,3 +79,27 @@ describe("ByteBuffer & Slab BufferPool", () => {
     assert.strictEqual(buf2.writeCursor, 0, "Recycled buffer must have cursor reset");
   });
 });
+
+it("rejects reads past written data, including recycled capacity", () => {
+  const pool = new BufferPool();
+  const old = pool.acquire(64);
+  old.writeUint32LE(12345);
+  pool.release(old);
+  const bb = pool.acquire(64);
+  for (const method of ["readUint8", "readUint16LE", "readUint32LE", "readInt32LE",
+    "readBigInt64LE", "readBigUInt64LE", "readFloat64LE"]) {
+    assert.throws(() => bb[method](), RangeError);
+    assert.equal(bb.readCursor, 0);
+  }
+  bb.writeUint8(1);
+  assert.throws(() => bb.readString(), RangeError);
+  assert.equal(bb.readCursor, 0);
+});
+
+it("rejects incomplete and overflowing varints without consuming input", () => {
+  for (const bytes of [[0x80], [0xff,0xff,0xff,0xff,0x10], [0x80,0x80,0x80,0x80,0x80]]) {
+    const bb = new ByteBuffer(Buffer.from(bytes));
+    assert.throws(() => bb.readVarint32(), RangeError);
+    assert.equal(bb.readCursor, 0);
+  }
+});
