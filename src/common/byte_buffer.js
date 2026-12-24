@@ -155,6 +155,9 @@ export class ByteBuffer {
    * @param {number} value
    */
   writeVarint32(value) {
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+      throw new RangeError("Varint32 requires an unsigned 32-bit integer");
+    }
     let v = value >>> 0;
     while (v >= 0x80) {
       this.writeUint8((v & 0x7F) | 0x80);
