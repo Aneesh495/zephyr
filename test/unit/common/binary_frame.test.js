@@ -151,3 +151,17 @@ it("decodes typed array views with nonzero backing offsets", () => {
   assert.equal(result.value.toString(), "hello");
   assert.equal(result.totalBytes, frame.length);
 });
+
+it("rejects checksummed length fields that cross the payload boundary", async () => {
+  const { crc32c, crc32cUpdate } = await import("../../../src/common/crc32c.js");
+  const next = encodeFrame({key: "next-private-key", value: "next"});
+  for (const [keyLength, metadataLength] of [[20, 0], [2, 20], [0xffffffff, 0xffffffff]]) {
+    const frame = encodeFrame({key: "a", metadata: "b", value: "c"});
+    frame.writeUInt32LE(keyLength, 32);
+    frame.writeUInt32LE(metadataLength, 36);
+    frame.writeUInt32LE(crc32cUpdate(crc32c(frame, 12, 52), frame, HEADER_SIZE, 3), 8);
+    const stream = Buffer.concat([frame, next]);
+    assert.throws(() => decodeFrame(stream), /payload.*length|length.*payload/i);
+    assert.equal(decodeFrame(stream, frame.length).key.toString(), "next-private-key");
+  }
+});

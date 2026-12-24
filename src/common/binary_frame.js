@@ -184,6 +184,12 @@ export function decodeFrame(buffer, startOffset = 0) {
     throw new Error(`CRC32C checksum mismatch: frame expected 0x${expectedCrc.toString(16)}, computed 0x${actualCrc.toString(16)}`);
   }
 
+  // A valid CRC is not a substitute for structural bounds. Slices must
+  // never include alignment padding or bytes from the next frame.
+  if (keyLen > payloadLen || metaLen > payloadLen - keyLen) {
+    throw new Error("Invalid key/metadata length within frame payload");
+  }
+
   // Extract slices
   const payloadStart = startOffset + HEADER_SIZE;
   const key = buffer.subarray(payloadStart, payloadStart + keyLen);
