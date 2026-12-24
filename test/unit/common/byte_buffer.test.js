@@ -103,3 +103,15 @@ it("rejects incomplete and overflowing varints without consuming input", () => {
     assert.equal(bb.readCursor, 0);
   }
 });
+
+it("rejects non-uint32 varint writes without modifying the buffer", () => {
+  const bb = new ByteBuffer();
+  bb.writeUint8(42);
+  for (const value of [-1, 4294967296, 0.25, NaN, Infinity, "12", null, undefined]) {
+    assert.throws(() => bb.writeVarint32(value), RangeError);
+    assert.equal(bb.writeCursor, 1);
+  }
+  bb.writeVarint32(4294967295);
+  assert.equal(bb.readUint8(), 42);
+  assert.equal(bb.readVarint32(), 4294967295);
+});
