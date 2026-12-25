@@ -51,6 +51,9 @@ export class Histogram {
   constructor(name, help = "", sampleSize = 2048) {
     this.name = name;
     this.help = help;
+    if (!Number.isSafeInteger(sampleSize) || sampleSize < 1) {
+      throw new RangeError("histogram sample size must be a positive safe integer");
+    }
     this.sampleSize = sampleSize;
     this.reservoir = new Float64Array(sampleSize);
     this.count = 0;
@@ -66,8 +69,13 @@ export class Histogram {
    */
   observe(val) {
     const v = Number(val);
+    if (!Number.isFinite(v)) throw new RangeError("histogram observation must be finite");
+    const nextSum = this.sum + v;
+    if (!Number.isFinite(nextSum) || !Number.isSafeInteger(this.count + 1)) {
+      throw new RangeError("histogram accumulation exceeds numeric range");
+    }
     this.count++;
-    this.sum += v;
+    this.sum = nextSum;
     if (v < this.min) this.min = v;
     if (v > this.max) this.max = v;
 
