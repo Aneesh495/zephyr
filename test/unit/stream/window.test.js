@@ -86,3 +86,34 @@ describe("Streaming Window State Manager", () => {
     assert.strictEqual(new SlidingWindowAssigner(10000, 5000).assignWindows(6000n).length, 2);
   });
 });
+
+describe("Signed sliding window membership", () => {
+  it("matches a finite independent grid enumeration on both sides of zero", () => {
+    for (let size = 1n; size <= 6n; size++) {
+      for (let advance = 1n; advance <= 6n; advance++) {
+        const assigner = new SlidingWindowAssigner(size, advance);
+        for (let timestamp = -20n; timestamp <= 20n; timestamp++) {
+          const expected = [];
+          for (let k = -30n; k <= 30n; k++) {
+            const start = k * advance;
+            if (start <= timestamp && timestamp < start + size) expected.unshift(start);
+          }
+          const actual = assigner.assignWindows(timestamp);
+          assert.deepEqual(actual.map(w => w.start), expected,
+            `size=${size}, advance=${advance}, timestamp=${timestamp}`);
+          assert.ok(actual.every(w => w.covers(timestamp)));
+        }
+      }
+    }
+  });
+
+  it("retains exact alignment for large signed BigInt values", () => {
+    const assigner = new SlidingWindowAssigner(7, 3);
+    for (const ts of [-(10n ** 30n) - 1n, 10n ** 30n + 1n]) {
+      const starts = assigner.assignWindows(ts).map(w => w.start);
+      assert.ok(starts.length >= 2);
+      assert.ok(starts.every(start => start % 3n === 0n && start <= ts && ts < start + 7n));
+      assert.ok(starts[0] + 3n > ts);
+    }
+  });
+});

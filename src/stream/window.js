@@ -75,12 +75,12 @@ export class SlidingWindowAssigner extends WindowAssigner {
   assignWindows(timestamp) {
     const ts = BigInt(timestamp);
     const windows = [];
-    const lastStart = ts - (ts % this.advanceMs);
+    // Floor onto the signed grid rather than truncating toward zero.
+    const remainder = ts % this.advanceMs;
+    const lastStart = ts - (remainder < 0n ? remainder + this.advanceMs : remainder);
 
     for (let start = lastStart; start > ts - this.sizeMs; start -= this.advanceMs) {
-      if (start >= 0n) {
-        windows.push(new TimeWindow(start, start + this.sizeMs));
-      }
+      windows.push(new TimeWindow(start, start + this.sizeMs));
     }
 
     return windows;
