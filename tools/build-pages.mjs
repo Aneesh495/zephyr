@@ -1,0 +1,11 @@
+import {mkdir,rm,copyFile,writeFile,readFile} from "node:fs/promises";
+const out=new URL("../build/pages/",import.meta.url);
+await rm(out,{force:true,recursive:true});
+await mkdir(new URL("src/sql/",out),{recursive:true});
+await mkdir(new URL("src/stream/",out),{recursive:true});
+for(const file of ["index.html","styles.css","app.js"])await copyFile(new URL("../web/"+file,import.meta.url),new URL(file,out));
+const browserModule=await readFile(new URL("../web/workbench.js",import.meta.url),"utf8");
+await writeFile(new URL("workbench.js",out),browserModule.replaceAll('"../src/','"./src/'));
+for(const file of ["lexer.js","parser.js","optimizer.js","token.js","ast.js"])await copyFile(new URL("../src/sql/"+file,import.meta.url),new URL("src/sql/"+file,out));
+for(const file of ["window.js","watermark.js"])await copyFile(new URL("../src/stream/"+file,import.meta.url),new URL("src/stream/"+file,out));
+await writeFile(new URL(".nojekyll",out),"");

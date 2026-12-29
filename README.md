@@ -32,7 +32,7 @@ It unifies partitioned append-only segmented log storage, event-time watermarkin
 - **Complex Event Processing (CEP)**: Epsilon-transition Non-deterministic Finite Automaton (NFA-e) executing pattern sequences with strict contiguity, relaxed contiguity, and Kleene plus quantifiers.
 - **Distributed Raft Consensus & Cluster Topology**: Integrated Raft consensus state machine, SWIM-inspired failure detector gossip protocol, and Sticky Cooperative partition rebalancing.
 - **Polyglot Client SDKs**: Native Node.js SDK, zero-dependency Python client SDK with TCP wire framing, and high-throughput C CLI ingestion utility.
-- **Interactive Web Mission Control**: HTML5 Canvas streamflow topography visualizer, real-time animated event particles, and live Stream-SQL workbench.
+- **Interactive Web Workbench**: Browser-local native Stream-SQL lexer, parser and optimizer, with a separate event-time replay driven by the original watermark and window state manager.
 
 ---
 
@@ -151,7 +151,7 @@ make build-c
 ```
 
 ### 9. Open the Mission Control Dashboard
-Open `web/index.html` in any web browser to explore real-time streamflow DAG particles, metrics gauges, and the interactive Stream-SQL query compiler.
+Build the browser workbench with `node tools/build-pages.mjs` and serve it on loopback with `python3 -m http.server 8080 --bind 127.0.0.1 --directory build/pages`. Open http://127.0.0.1:8080. Compile arbitrary supported Stream-SQL using the same native compiler as the HTTP API, or step through eight fictional events to inspect actual tumbling/sliding window transitions and watermarks. No live cluster is connected; the replay is separate from query compilation and generates no fabricated production telemetry.
 
 ---
 

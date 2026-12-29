@@ -1,76 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zephyr // Mission Control & Streamflow Visualizer</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zephyr | Stream-relational workbench</title><link rel="stylesheet" href="./styles.css"></head>
 <body>
-  <header class="top-nav">
-    <div class="brand">
-      <span class="logo-glyph">&#9670;</span>
-      <span class="logo-text">ZEPHYR</span>
-      <span class="badge">STREAM RELATIONAL ENGINE</span>
-    </div>
-    <div class="cluster-status">
-      <span class="indicator-dot online"></span>
-      <span id="clusterStatusText">CLUSTER ONLINE (127.0.0.1:9092)</span>
-    </div>
-  </header>
-
-  <main class="dashboard-grid">
-    <!-- Top Stat Gauges -->
-    <section class="stat-bar">
-      <div class="stat-card">
-        <div class="stat-label">TOTAL EVENTS INGESTED</div>
-        <div class="stat-value" id="statEventsTotal">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">INGESTION THROUGHPUT</div>
-        <div class="stat-value" id="statThroughput">0 <span class="unit">events/s</span></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">P99 LATENCY</div>
-        <div class="stat-value" id="statP99">0.24 <span class="unit">ms</span></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">ACTIVE TOPICS</div>
-        <div class="stat-value" id="statTopics">3</div>
-      </div>
-    </section>
-
-    <!-- Visual Streamflow DAG -->
-    <section class="panel stream-dag-panel">
-      <div class="panel-header">
-        <h2>Live Streamflow Topography DAG</h2>
-        <span class="panel-subtitle">Real-time particle flow & watermark progression</span>
-      </div>
-      <div class="canvas-container">
-        <canvas id="streamCanvas"></canvas>
-      </div>
-    </section>
-
-    <!-- Stream-SQL Console & Execution Planner -->
-    <section class="panel sql-panel">
-      <div class="panel-header">
-        <h2>Stream-SQL Dynamic Query Console</h2>
-        <button id="btnCompile" class="btn primary">COMPILE PLAN</button>
-      </div>
-      <div class="sql-editor-container">
-        <textarea id="sqlInput" spellcheck="false">SELECT symbol, COUNT(*) AS trade_count, AVG(price) AS vwap
-FROM trades
-WHERE price > 100.0 AND status = 'FILLED'
-GROUP BY symbol, WINDOW(TUMBLING, SIZE 5 SECONDS)
-EMIT CHANGES;</textarea>
-      </div>
-      <div class="plan-output-container">
-        <div class="output-header">PHYSICAL EXECUTION PLAN:</div>
-        <pre id="planOutput">Click 'COMPILE PLAN' to inspect the optimized physical DAG.</pre>
-      </div>
-    </section>
-  </main>
-
-  <script src="app.js"></script>
-</body>
-</html>
+<header class="top-nav"><div class="brand"><span class="logo-glyph">&#9670;</span><span class="logo-text">ZEPHYR</span></div><span class="cluster-status">LOCAL BROWSER WORKBENCH</span></header>
+<main class="dashboard-grid">
+<section class="intro"><p class="eyebrow">STREAM-RELATIONAL ENGINE / INTERACTIVE LAB</p><h1>Understand the stream, one event at a time.</h1><p>Compile Stream-SQL using Zephyr's original lexer, parser and optimizer, or explore its actual event-time watermark and window state manager. This browser demo runs on an eight-event fictional fixture, not a connected cluster.</p></section>
+<section class="panel sql-panel" aria-labelledby="sqlTitle">
+<div class="panel-header"><div><p class="eyebrow">01 / COMPILER</p><h2 id="sqlTitle">Stream-SQL plan</h2></div><button id="btnCompile" class="btn primary">Compile plan</button></div>
+<div class="sql-editor-container"><label for="sqlInput">Edit the query</label><textarea id="sqlInput" spellcheck="false"></textarea><div id="compileStatus" role="status"></div></div>
+<div id="planStages" class="stages" aria-label="Compiled plan stages"></div>
+<div class="plan-output-container"><div class="output-header">NATIVE OPTIMIZER OUTPUT · JSON</div><pre id="planOutput"></pre><details><summary>Parsed AST</summary><pre id="astOutput"></pre></details></div>
+</section>
+<section class="panel" aria-labelledby="replayTitle">
+<div class="panel-header"><div><p class="eyebrow">02 / EVENT-TIME REPLAY</p><h2 id="replayTitle">When does a window close?</h2></div><span class="panel-subtitle">Synthetic records · actual native state manager</span></div>
+<div class="controls"><label>Window size<select id="size"><option value="5000">5 seconds</option><option value="2000">2 seconds</option><option value="10000">10 seconds</option></select></label><label>Allowed lateness<select id="lateness"><option value="2000">2 seconds</option><option value="0">0 seconds</option><option value="5000">5 seconds</option></select></label><label>Window type<select id="advance"><option value="0">Tumbling</option><option value="1000">Sliding · 1s advance</option></select></label><button id="reset" class="btn">Reset</button><button id="step" class="btn primary">Next event</button><button id="run" class="btn">Run all</button></div>
+<div class="stat-bar" aria-live="polite"><div class="stat-card"><p class="stat-label">EVENTS PROCESSED</p><p class="stat-value" id="count">0 / 8</p></div><div class="stat-card"><p class="stat-label">WATERMARK</p><p class="stat-value" id="watermark">0 ms</p></div><div class="stat-card"><p class="stat-label">LATE / ACCEPTED</p><p class="stat-value" id="accepted">0 / 0</p></div><div class="stat-card"><p class="stat-label">CLOSED WINDOWS</p><p class="stat-value" id="closedCount">0</p></div></div>
+<div class="tables"><section><h3>Event order</h3><p class="hint">Records arrive out of timestamp order. Late records are routed aside.</p><div class="table-wrap"><table><thead><tr><th>Event</th><th>Time</th><th>Symbol</th><th>Price</th><th>Watermark</th><th>Result</th></tr></thead><tbody id="eventRows"></tbody></table></div></section><section><h3>Window state</h3><p class="hint">End-exclusive interval; closes when the watermark reaches its end.</p><div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Interval (ms)</th><th>N</th><th>Mean price</th><th>State</th></tr></thead><tbody id="windowRows"></tbody></table></div></section></div>
+<p class="hint footer-note">Replay is a separate bounded demonstration of the original window engine; the arbitrary SQL above is compiled, not executed against this fixture. Open windows remain open until a watermark closes them.</p>
+</section>
+<footer class="hint">Zephyr · System engineering laboratory · <a href="https://github.com/Aneesh495/zephyr">Source on GitHub</a></footer>
+</main><script type="module" src="./app.js"></script></body></html>
