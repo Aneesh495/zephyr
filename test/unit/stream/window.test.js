@@ -117,3 +117,73 @@ describe("Signed sliding window membership", () => {
     }
   });
 });
+
+
+describe("Indexed window completion", () => {
+  function reference(assigner) {
+    const map = new Map();
+    let checks = 0;
+    return {
+      add(key,event) {
+        for(const window of assigner.assignWindows(event.timestamp)) {
+          const id=key+"@"+window.id();
+          if(!map.has(id)) map.set(id,{window,key,events:[]});
+          map.get(id).events.push(event);
+        }
+      },
+      advance(watermark) {
+        const out=[];
+        for(const [id,row] of map) {
+          checks++;
+          if(row.window.end <= watermark) {
+            out.push(row);
+            map.delete(id);
+          }
+        }
+        return out;
+      },
+      count:()=>checks,
+    };
+  }
+
+  it("matches literal insertion-order emission, including reopened and overlapping windows", () => {
+    const assigner = new SlidingWindowAssigner(17,5);
+    const old=reference(assigner), actual=new WindowStateManager(assigner);
+    let seed=42;
+    for(let i=0;i<4096;i++) {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      if(i%5===0) {
+        const watermark=BigInt(seed%1050-25);
+        assert.deepEqual(actual.advanceWatermark(watermark),old.advance(watermark));
+      } else {
+        const event={timestamp:BigInt(seed%1000-25),value:i};
+        const key="g"+seed%13;
+        actual.addEvent(key,event); old.add(key,event);
+      }
+    }
+    assert.deepEqual(actual.advanceWatermark(2000n),old.advance(2000n));
+    assert.equal(actual.activeWindows.size,0);
+  });
+
+  it("visits only due heap entries and keeps late-window checks bounded", () => {
+    const assigner=new TumblingWindowAssigner(10);
+    const old=reference(assigner),actual=new WindowStateManager(assigner);
+    for(let i=2047;i>=0;i--) {
+      const event={timestamp:BigInt(990+i*10),value:i};
+      actual.addEvent("k"+i%7,event);old.add("k"+i%7,event);
+    }
+    for(let i=0;i<200;i++) assert.deepEqual(actual.advanceWatermark(BigInt(i)),old.advance(BigInt(i)));
+    assert.deepEqual(actual.advanceWatermark(1000n),old.advance(1000n));
+    for(let i=0;i<2048;i+=7) {
+      const watermark=BigInt(1000+i*10);
+      assert.deepEqual(actual.advanceWatermark(watermark),old.advance(watermark));
+    }
+    assert.deepEqual(actual.advanceWatermark(30000n),old.advance(30000n));
+    const work=actual.workStats();
+    assert.equal(old.count(),714020);
+    assert.equal(work.watermarkChecks,2542);
+    assert.ok(work.watermarkChecks+work.orderingComparisons < old.count()/3);
+    console.log("WINDOW COMPLETION: literal scan",old.count(),"heap root checks",work.watermarkChecks,
+      "heap/order comparisons",work.orderingComparisons);
+  });
+});

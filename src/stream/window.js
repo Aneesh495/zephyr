@@ -95,6 +95,52 @@ export class WindowStateManager {
     this.assigner = assigner;
     /** @type {Map<string, { window: TimeWindow, key: string, events: Array<object>, state: object }>} */
     this.activeWindows = new Map();
+    this._expiry = [];
+    this._ordinal = 0n;
+    this._watermarkChecks = 0;
+    this._orderingComparisons = 0;
+  }
+
+  workStats() {
+    return { watermarkChecks: this._watermarkChecks, orderingComparisons: this._orderingComparisons };
+  }
+
+  _earlier(a, b) {
+    this._orderingComparisons++;
+    return a.entry.window.end < b.entry.window.end ||
+      (a.entry.window.end === b.entry.window.end && a.ordinal < b.ordinal);
+  }
+
+  _pushExpiry(node) {
+    const heap = this._expiry;
+    heap.push(node);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (!this._earlier(heap[i], heap[parent])) break;
+      [heap[i], heap[parent]] = [heap[parent], heap[i]];
+      i = parent;
+    }
+  }
+
+  _popExpiry() {
+    const heap = this._expiry;
+    const root = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let best = i;
+        if (l < heap.length && this._earlier(heap[l], heap[best])) best = l;
+        if (r < heap.length && this._earlier(heap[r], heap[best])) best = r;
+        if (best === i) break;
+        [heap[i], heap[best]] = [heap[best], heap[i]];
+        i = best;
+      }
+    }
+    return root;
   }
 
   /**
@@ -118,6 +164,7 @@ export class WindowStateManager {
           state: {},
         };
         this.activeWindows.set(winKey, entry);
+        this._pushExpiry({ winKey, entry, ordinal: this._ordinal++ });
       }
       entry.events.push(event);
     }
@@ -135,15 +182,23 @@ export class WindowStateManager {
     const wm = BigInt(watermarkTs);
     const triggered = [];
 
-    for (const [winKey, entry] of this.activeWindows) {
-      if (wm >= entry.window.end) {
-        triggered.push({
-          window: entry.window,
-          key: entry.key,
-          events: entry.events,
-        });
-        this.activeWindows.delete(winKey);
-      }
+    // Pop only completed windows. The previous Map scan emitted in insertion
+    // order, not end-time order; restore that order over the triggered subset.
+    const completed = [];
+    while (this._expiry.length > 0) {
+      this._watermarkChecks++;
+      if (wm < this._expiry[0].entry.window.end) break;
+      const node = this._popExpiry();
+      if (this.activeWindows.get(node.winKey) !== node.entry) continue;
+      this.activeWindows.delete(node.winKey);
+      completed.push(node);
+    }
+    completed.sort((a, b) => {
+      this._orderingComparisons++;
+      return a.ordinal < b.ordinal ? -1 : a.ordinal > b.ordinal ? 1 : 0;
+    });
+    for (const { entry } of completed) {
+      triggered.push({ window: entry.window, key: entry.key, events: entry.events });
     }
 
     return triggered;
