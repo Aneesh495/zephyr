@@ -35,6 +35,9 @@ export class TDigest {
     /** @type {Array<Centroid>} */
     this.centroids = [];
     this.totalWeight = 0;
+    // Include buffered observations so overflow is rejected at add(), not
+    // during a later query after the input has already been accepted.
+    this.acceptedWeight = 0;
     this.buffer = [];
     this.bufferLimit = 500;
   }
@@ -51,6 +54,11 @@ export class TDigest {
     if (!Number.isFinite(mean) || !Number.isFinite(count) || count <= 0) {
       throw new RangeError("T-Digest requires a finite observation and a positive finite weight");
     }
+    const nextWeight = this.acceptedWeight + count;
+    if (!Number.isFinite(nextWeight)) {
+      throw new RangeError("T-Digest cumulative weight must remain finite");
+    }
+    this.acceptedWeight = nextWeight;
     this.buffer.push(new Centroid(mean, count));
     if (this.buffer.length >= this.bufferLimit) {
       this.compress();
@@ -66,8 +74,7 @@ export class TDigest {
     const all = this.centroids.concat(this.buffer);
     all.sort((a, b) => a.mean - b.mean);
 
-    let totalW = 0;
-    for (const c of all) totalW += c.weight;
+    const totalW = this.acceptedWeight;
     this.totalWeight = totalW;
 
     const newCentroids = [];
@@ -77,12 +84,14 @@ export class TDigest {
     for (let i = 1; i < all.length; i++) {
       const next = all[i];
       const proposedWeight = current.weight + next.weight;
-      const q = (weightSoFar + current.weight / 2) / totalW;
+      const q = Math.min(1, (weightSoFar + current.weight / 2) / totalW);
 
       // Ted Dunning scale function k1 threshold: 4 * totalW * q * (1 - q) / delta
-      const maxWeight = (4 * totalW * q * (1 - q)) / this.delta;
+      // Form the bounded dimensionless factor first: 4 * totalW can
+      // overflow even while the actual threshold is perfectly finite.
+      const maxWeight = (totalW * (4 * q * (1 - q))) / this.delta;
 
-      if (proposedWeight <= Math.max(1, maxWeight)) {
+      if (Number.isFinite(proposedWeight) && proposedWeight <= Math.max(1, maxWeight)) {
         // Merge into current centroid
         const combinedMean = lerp(current.mean, next.mean, next.weight / proposedWeight);
         current.mean = combinedMean;
@@ -122,6 +131,8 @@ export class TDigest {
       return this.centroids[0].mean;
     }
 
+    if (fraction === 0) return this.centroids[0].mean;
+    if (fraction === 1) return this.centroids[this.centroids.length - 1].mean;
     const rank = fraction * this.totalWeight;
     let currentWeight = 0;
 

@@ -43,3 +43,18 @@ test('reject cumulative weight overflow before mutating buffered or compressed s
     assert.ok(Number.isFinite(digest.totalWeight));
   }
 });
+
+
+test('large-weight quantile ranks agree with a scaled finite reference', () => {
+  for (const delta of [1, 10, 100]) {
+    const small = new TDigest(delta);
+    const large = new TDigest(delta);
+    for (const [value, weight] of [[-20, 2], [0, 1], [10, 3], [40, 2]]) {
+      small.add(value, weight * 1e4);
+      large.add(value, weight * 1e307);
+    }
+    for (let i = 0; i <= 20; i++) {
+      assert.ok(Math.abs(small.quantile(i / 20) - large.quantile(i / 20)) < 1e-10);
+    }
+  }
+});
