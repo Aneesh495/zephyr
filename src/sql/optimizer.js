@@ -66,13 +66,13 @@ export class QueryOptimizer {
     // Analyze WHERE for filter pushdown
     const pushedPredicates = [];
     if (query.where) {
-      const foldedWhere = this._foldConstants(query.where);
-      this._extractColumns(foldedWhere, requiredColumns);
-
-      // Split top-level AND conjuncts
-      const conjuncts = this._splitAndConjuncts(foldedWhere);
-      for (const conj of conjuncts) {
-        pushedPredicates.push(conj);
+      // Top-level AND nodes are never folded by the expression evaluator.
+      // Split first to avoid recursive processing of an arbitrarily long
+      // conjunction spine and repeated copying of intermediate leaf arrays.
+      for (const conjunct of this._splitAndConjuncts(query.where)) {
+        const folded = this._foldConstants(conjunct);
+        this._extractColumns(folded, requiredColumns);
+        pushedPredicates.push(folded);
       }
     }
 
@@ -134,10 +134,18 @@ export class QueryOptimizer {
   }
 
   _splitAndConjuncts(node) {
-    if (node instanceof BinaryOpNode && node.operator === "AND") {
-      return [...this._splitAndConjuncts(node.left), ...this._splitAndConjuncts(node.right)];
+    if (!(node instanceof BinaryOpNode && node.operator === "AND")) return [node];
+    const pending = [node];
+    const leaves = [];
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (current instanceof BinaryOpNode && current.operator === "AND") {
+        pending.push(current.right, current.left);
+      } else {
+        leaves.push(current);
+      }
     }
-    return [node];
+    return leaves;
   }
 
   _foldConstants(node) {

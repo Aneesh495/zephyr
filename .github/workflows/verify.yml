@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Measure conjunct preparation with paired exact controls
+        run: node bench/optimizer_conjuncts.js
       - name: Build the native ingest utility
         run: |
           make build-c

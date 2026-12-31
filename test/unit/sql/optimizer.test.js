@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { Lexer } from "../../../src/sql/lexer.js";
 import { Parser } from "../../../src/sql/parser.js";
 import { QueryOptimizer } from "../../../src/sql/optimizer.js";
-import { LiteralNode } from "../../../src/sql/ast.js";
+import { BinaryOpNode, IdentifierNode, LiteralNode, QueryNode, SelectItemNode } from "../../../src/sql/ast.js";
 
 function optimizeSql(sql) {
   const tokens = new Lexer(sql).tokenize();
@@ -59,4 +59,58 @@ describe("Stream-SQL Query Optimizer & Logical Planner", () => {
     assert.strictEqual(plan.pushedPredicates[1].left.name, "amount");
     assert.strictEqual(plan.pushedPredicates[2].left.name, "country");
   });
+});
+
+function predicate(i) {
+  // Repeated columns and nested non-AND operators exercise required-column
+  // insertion order and ensure OR is never moved across the predicate boundary.
+  const col = new IdentifierNode("c" + (i % 31));
+  const sum = new BinaryOpNode(new LiteralNode(i, "NUMBER"), "+", new LiteralNode(2, "NUMBER"));
+  const cmp = new BinaryOpNode(col, ">", sum);
+  return i % 7 === 0
+    ? new BinaryOpNode(cmp, "OR", new BinaryOpNode(new IdentifierNode("alt"), "=", new LiteralNode(i, "NUMBER")))
+    : cmp;
+}
+
+function treeFor(leaves, shape) {
+  if (shape === "left") return leaves.reduce((a, b) => new BinaryOpNode(a, "AND", b));
+  if (shape === "right") return leaves.reduceRight((b, a) => new BinaryOpNode(a, "AND", b));
+  if (leaves.length === 1) return leaves[0];
+  const mid = Math.floor(leaves.length / 2);
+  return new BinaryOpNode(treeFor(leaves.slice(0, mid), shape), "AND", treeFor(leaves.slice(mid), shape));
+}
+
+function queryFor(leaves, shape) {
+  return new QueryNode({from: "events", selectList: [new SelectItemNode(new IdentifierNode("result"))],
+    where: treeFor(leaves, shape)});
+}
+
+function checkPlan(plan, n) {
+  assert.equal(plan.pushedPredicates.length, n);
+  const columns = new Set(["result"]);
+  for (let i = 0; i < n; i++) {
+    const row = plan.pushedPredicates[i];
+    const cmp = i % 7 === 0 ? row.left : row;
+    columns.add("c" + (i % 31));
+    if (i % 7 === 0) {
+      columns.add("alt");
+      assert.equal(row.operator, "OR");
+      assert.equal(row.right.left.name, "alt");
+      assert.equal(row.right.right.value, i);
+    }
+    assert.equal(cmp.operator, ">");
+    assert.equal(cmp.left.name, "c" + (i % 31));
+    assert.ok(cmp.right instanceof LiteralNode);
+    assert.equal(cmp.right.value, i + 2);
+  }
+  assert.deepEqual([...plan.requiredColumns], [...columns]);
+}
+
+it("prepares deep conjunction spines in stable literal order without exhausting the stack", () => {
+  for (const shape of ["left", "right", "balanced"]) {
+    for (const n of [1, 8, 127, 16384]) {
+      const leaves = Array.from({length: n}, (_, i) => predicate(i));
+      checkPlan(new QueryOptimizer().optimize(queryFor(leaves, shape)), n);
+    }
+  }
 });
