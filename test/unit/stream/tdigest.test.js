@@ -92,3 +92,47 @@ describe("T-Digest numeric input contract", () => {
     assert.equal(digest.quantile(1), 10);
   });
 });
+
+describe("Scaled online sample moments", () => {
+  it("keeps the mean and standard deviation finite when squared deviations overflow", () => {
+    const magnitude = 2 ** 900;
+    for (const values of [[magnitude, -magnitude], [-magnitude, magnitude], [magnitude, 0, -magnitude]]) {
+      const acc = new VarianceAccumulator();
+      for (const value of values) acc.add(value);
+      assert.equal(acc.value().mean, 0);
+      assert.equal(acc.variance(), Infinity); // the mathematical variance is out of binary64 range
+      const expected = values.length === 2 ? magnitude * Math.SQRT2 : magnitude;
+      assert.ok(Number.isFinite(acc.stdDev()));
+      assert.ok(Math.abs(acc.stdDev() / expected - 1) < 1e-14);
+    }
+  });
+
+  it("preserves representable standard deviation when variance underflows", () => {
+    const step = Number.MIN_VALUE * 4;
+    const acc = new VarianceAccumulator();
+    acc.add(0); acc.add(step);
+    assert.equal(acc.value().mean, step / 2);
+    assert.equal(acc.variance(), 0);
+    assert.equal(acc.stdDev(), Math.round(Math.SQRT2 * 2) * Number.MIN_VALUE);
+  });
+
+  it("agrees with an independent two-pass centered oracle for dyadic controls", () => {
+    for (const exponent of [-300, -12, 0, 12, 300]) {
+      const unit = 2 ** exponent;
+      for (let seed = 0; seed < 24; seed++) {
+        const raw = Array.from({length: 7}, (_, i) => ((seed * 7 + i * 13) % 19) - 9);
+        const mean = raw.reduce((sum, x) => sum + x, 0) / raw.length;
+        const variance = raw.reduce((sum, x) => sum + (x - mean) ** 2, 0) / (raw.length - 1);
+        const acc = new VarianceAccumulator();
+        for (const x of raw) acc.add(x * unit);
+        assert.ok(Math.abs(acc.value().mean / unit - mean) < 1e-12);
+        assert.ok(Math.abs(acc.variance() / (unit * unit) - variance) < 1e-11);
+        assert.ok(Math.abs(acc.stdDev() / unit - Math.sqrt(variance)) < 1e-12);
+      }
+    }
+    const equal = new VarianceAccumulator();
+    equal.add(Number.MAX_VALUE); equal.add(Number.MAX_VALUE);
+    assert.equal(equal.value().mean, Number.MAX_VALUE);
+    assert.equal(equal.stdDev(), 0);
+  });
+});
