@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { BinaryOpNode, IdentifierNode, LiteralNode, QueryNode } from "../src/sql/ast.js";
-import { QueryOptimizer } from "../src/sql/optimizer.js";
+import { PhysicalPlan, QueryOptimizer } from "../src/sql/optimizer.js";
 
 const optimizer = new QueryOptimizer();
 function legacySplit(node) {
@@ -13,7 +13,11 @@ function legacy(query) {
   const columns = new Set();
   const folded = optimizer._foldConstants(query.where);
   optimizer._extractColumns(folded, columns);
-  return {pushedPredicates: legacySplit(folded), requiredColumns: columns};
+  // This fixture has no projection, grouping, or join. Include the same
+  // physical-plan construction as the current optimizer in both timings.
+  return new PhysicalPlan({source:query.from, requiredColumns:columns,
+    pushedPredicates:legacySplit(folded), isAggregate:false, aggregations:[],
+    scalarProjections:[], window:query.window, joinPlan:null, emitMode:query.emitMode});
 }
 function current(query) { return optimizer.optimize(query); }
 function fixture(n) {
