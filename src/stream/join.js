@@ -20,8 +20,13 @@ export class StreamJoinOperator {
     leftKeyExtractor = (e) => e.key,
     rightKeyExtractor = (e) => e.key,
   }) {
+    if (joinType !== "INNER" && joinType !== "LEFT") {
+      throw new RangeError("Unsupported temporal join type");
+    }
     this.joinType = joinType;
     this.withinMs = BigInt(withinMs);
+    if (this.withinMs < 0n) throw new RangeError("withinMs must be nonnegative");
+    this.watermark = null;
     this.leftKeyExtractor = leftKeyExtractor;
     this.rightKeyExtractor = rightKeyExtractor;
 
@@ -29,6 +34,9 @@ export class StreamJoinOperator {
     this.leftBuffer = new Map();
     /** @type {Map<string, Array<object>>} */
     this.rightBuffer = new Map();
+    // Track each left occurrence, including repeated identical objects.
+    // Flags remain aligned with the public event arrays through eviction.
+    this.leftMatched = new Map();
   }
 
   /**
@@ -40,14 +48,18 @@ export class StreamJoinOperator {
   processLeft(leftEvent) {
     const key = this.leftKeyExtractor(leftEvent);
     const leftTs = BigInt(leftEvent.timestamp);
+    if (this.watermark !== null && leftTs < this.watermark) return [];
 
     // Buffer left event
     let leftList = this.leftBuffer.get(key);
     if (!leftList) {
       leftList = [];
       this.leftBuffer.set(key, leftList);
+      if (this.joinType === "LEFT") this.leftMatched.set(key, []);
     }
     leftList.push(leftEvent);
+    const flags = this.leftMatched.get(key);
+    if (flags) flags.push(false);
 
     const matches = [];
     const rightList = this.rightBuffer.get(key);
@@ -58,6 +70,7 @@ export class StreamJoinOperator {
         const diff = leftTs >= rightTs ? leftTs - rightTs : rightTs - leftTs;
 
         if (diff <= this.withinMs) {
+          if (flags) flags[flags.length - 1] = true;
           matches.push({
             left: leftEvent,
             right: rightEvent,
@@ -80,6 +93,7 @@ export class StreamJoinOperator {
   processRight(rightEvent) {
     const key = this.rightKeyExtractor(rightEvent);
     const rightTs = BigInt(rightEvent.timestamp);
+    if (this.watermark !== null && rightTs < this.watermark) return [];
 
     // Buffer right event
     let rightList = this.rightBuffer.get(key);
@@ -93,11 +107,14 @@ export class StreamJoinOperator {
     const leftList = this.leftBuffer.get(key);
 
     if (leftList) {
-      for (const leftEvent of leftList) {
+      const flags = this.leftMatched.get(key);
+      for (let i = 0; i < leftList.length; i++) {
+        const leftEvent = leftList[i];
         const leftTs = BigInt(leftEvent.timestamp);
         const diff = leftTs >= rightTs ? leftTs - rightTs : rightTs - leftTs;
 
         if (diff <= this.withinMs) {
+          if (flags) flags[i] = true;
           matches.push({
             left: leftEvent,
             right: rightEvent,
@@ -112,29 +129,46 @@ export class StreamJoinOperator {
   }
 
   /**
-   * Evicts buffered events older than watermark - withinMs to prevent unbounded memory growth.
-   *
+   * Advances a global event-time lower bound (both inputs). Events strictly
+   * before watermark-withinMs cannot match any future admissible input.
+   * LEFT emits one null-extended row per unmatched expired occurrence.
+   * Input timestamps strictly below the watermark are ignored.
    * @param {bigint|number} watermark
+   * @returns {Array<object>} Finalized LEFT rows; empty for INNER.
    */
   evictExpired(watermark) {
-    const cutoff = BigInt(watermark) - this.withinMs;
-
+    const next = BigInt(watermark);
+    if (this.watermark !== null && next <= this.watermark) return [];
+    this.watermark = next;
+    const cutoff = next - this.withinMs;
+    const finalized = [];
     for (const [key, list] of this.leftBuffer) {
-      const filtered = list.filter((e) => BigInt(e.timestamp) >= cutoff);
-      if (filtered.length === 0) {
+      const flags = this.leftMatched.get(key);
+      const kept = [];
+      const keptFlags = [];
+      for (let i = 0; i < list.length; i++) {
+        const event = list[i];
+        const ts = BigInt(event.timestamp);
+        if (ts >= cutoff) {
+          kept.push(event);
+          if (flags) keptFlags.push(flags[i]);
+        } else if (flags && !flags[i]) {
+          finalized.push({left:event, right:null, timestamp:ts, key});
+        }
+      }
+      if (kept.length === 0) {
         this.leftBuffer.delete(key);
+        this.leftMatched.delete(key);
       } else {
-        this.leftBuffer.set(key, filtered);
+        this.leftBuffer.set(key, kept);
+        if (flags) this.leftMatched.set(key, keptFlags);
       }
     }
-
     for (const [key, list] of this.rightBuffer) {
-      const filtered = list.filter((e) => BigInt(e.timestamp) >= cutoff);
-      if (filtered.length === 0) {
-        this.rightBuffer.delete(key);
-      } else {
-        this.rightBuffer.set(key, filtered);
-      }
+      const filtered = list.filter(e => BigInt(e.timestamp) >= cutoff);
+      if (filtered.length === 0) this.rightBuffer.delete(key);
+      else this.rightBuffer.set(key, filtered);
     }
+    return finalized;
   }
 }
