@@ -7,7 +7,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { StreamPipeline } from "../../../src/stream/pipeline.js";
+import { StreamPipeline, WindowAggregateStage } from "../../../src/stream/pipeline.js";
 import { TumblingWindowAssigner } from "../../../src/stream/window.js";
 
 describe("StreamPipeline Execution DAG", () => {
@@ -25,6 +25,27 @@ describe("StreamPipeline Execution DAG", () => {
     assert.strictEqual(sinkResults.length, 1);
     assert.strictEqual(sinkResults[0].id, "s2");
     assert.strictEqual(sinkResults[0].tempFahrenheit, 77);
+  });
+
+  it("routes late events without resurrecting or mutating window state", () => {
+    const accepted = [], late = [];
+    const stage = new WindowAggregateStage({
+      assigner: new TumblingWindowAssigner(5000),
+      keyExtractor: e => e.key,
+      aggregateFn: events => events.reduce((sum, e) => sum + e.value, 0),
+      watermarkLatenessMs: 0,
+    });
+    stage.on("late_event", event => late.push(event));
+    stage.pipe({ process: event => accepted.push(event) });
+    stage.process({ key: "a", timestamp: 1000n, value: 3 });
+    stage.process({ key: "a", timestamp: 6000n, value: 5 });
+    assert.equal(accepted.length, 1);
+    stage.process({ key: "a", timestamp: 1000n, value: 100 });
+    stage.process({ key: "a", timestamp: 5500n, value: 100 });
+    stage.process({ key: "a", timestamp: 6000n, value: 7 });
+    stage.process({ key: "a", timestamp: 11000n, value: 2 });
+    assert.equal(late.length, 2);
+    assert.deepEqual(accepted.map(e => [e.windowStart, e.value]), [[0n, 3], [5000n, 12]]);
   });
 
   it("evaluates window aggregations within a streaming pipeline", () => {
