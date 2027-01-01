@@ -72,15 +72,15 @@ export class WindowAggregateStage extends StreamStage {
   }
 
   process(event) {
-    const key = this.keyExtractor(event);
-    this.windowManager.addEvent(key, event);
-
     const { isLate } = this.watermarkGen.onEvent(event);
     if (isLate) {
       this.emit("late_event", event);
       return;
     }
 
+    // Late arrivals are side-output only; never recreate or mutate closed windows.
+    const key = this.keyExtractor(event);
+    this.windowManager.addEvent(key, event);
     const wm = this.watermarkGen.generateWatermark();
     const completedWindows = this.windowManager.advanceWatermark(wm.timestamp);
 

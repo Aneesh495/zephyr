@@ -45,6 +45,29 @@ describe("Watermark Generation & Event Time Engine", () => {
     assert.strictEqual(eLate.isLate, true);
   });
 
+  it("uses signed event-time boundaries, including zero-valued timestamps", () => {
+    const signed = new BoundedOutOfOrderWatermarkGenerator({ maxOutOfOrdernessMs: 1000 });
+    assert.equal(signed.onEvent({timestamp: -5000n}).isLate, false);
+    assert.equal(signed.generateWatermark().timestamp, -6000n);
+    assert.equal(signed.onEvent({timestamp: -6500n}).isLate, true);
+    assert.equal(signed.onEvent({timestamp: -6000n}).isLate, false);
+    assert.equal(signed.generateWatermark().timestamp, -6000n);
+    signed.onEvent({timestamp: 0n});
+    assert.equal(signed.generateWatermark().timestamp, -1000n);
+    const zero = new BoundedOutOfOrderWatermarkGenerator({ maxOutOfOrdernessMs: 0 });
+    zero.onEvent({timestamp: 0n});
+    assert.equal(zero.generateWatermark().timestamp, 0n);
+    assert.equal(zero.onEvent({timestamp: -1n}).isLate, true);
+    assert.equal(zero.onEvent({timestamp: 0n}).isLate, false);
+  });
+
+  it("advances a punctuated negative watermark and keeps equality on time", () => {
+    const gen = new PunctuatedWatermarkGenerator(e => e.checkpoint ? e.timestamp : null);
+    assert.equal(gen.onEvent({timestamp: -100n, checkpoint: true}).watermark.timestamp, -100n);
+    assert.equal(gen.onEvent({timestamp: -101n}).isLate, true);
+    assert.equal(gen.onEvent({timestamp: -100n}).isLate, false);
+  });
+
   it("extracts punctuated watermarks directly from marked stream events", () => {
     const gen = new PunctuatedWatermarkGenerator((event) => {
       return event.isCheckpoint ? event.timestamp : null;

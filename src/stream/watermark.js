@@ -5,7 +5,7 @@
  * Implements bounded out-of-order lateness tracking and punctuated watermark extraction.
  *
  * Watermark invariant:
- * A watermark W(t) asserts that no further events with timestamp T <= W(t) will arrive.
+ * A watermark W(t) marks the exclusive lower bound of normal arrivals: T < W(t) is late.
  * Events arriving with T < W(t) are flagged as late events and routed to side-outputs.
  */
 
@@ -34,6 +34,8 @@ export class BoundedOutOfOrderWatermarkGenerator {
     }
     this.maxObservedTimestamp = 0n;
     this.currentWatermark = 0n;
+    this.hasObservedTimestamp = false;
+    this.hasWatermark = false;
   }
 
   /**
@@ -44,10 +46,11 @@ export class BoundedOutOfOrderWatermarkGenerator {
    */
   onEvent(record) {
     const ts = BigInt(record.timestamp);
-    const isLate = this.currentWatermark > 0n && ts < this.currentWatermark;
+    const isLate = this.hasWatermark && ts < this.currentWatermark;
 
-    if (ts > this.maxObservedTimestamp) {
+    if (!this.hasObservedTimestamp || ts > this.maxObservedTimestamp) {
       this.maxObservedTimestamp = ts;
+      this.hasObservedTimestamp = true;
     }
 
     return {
@@ -62,13 +65,14 @@ export class BoundedOutOfOrderWatermarkGenerator {
    * @returns {Watermark}
    */
   generateWatermark() {
-    if (this.maxObservedTimestamp === 0n) {
+    if (!this.hasObservedTimestamp) {
       return new Watermark(0n);
     }
 
     const candidate = this.maxObservedTimestamp - this.maxOutOfOrdernessMs;
-    if (candidate > this.currentWatermark) {
+    if (!this.hasWatermark || candidate > this.currentWatermark) {
       this.currentWatermark = candidate;
+      this.hasWatermark = true;
     }
 
     return new Watermark(this.currentWatermark);
@@ -82,20 +86,22 @@ export class PunctuatedWatermarkGenerator {
   constructor(extractWatermarkFn) {
     this.extractFn = extractWatermarkFn;
     this.currentWatermark = 0n;
+    this.hasWatermark = false;
   }
 
   onEvent(record) {
     const wmTs = this.extractFn(record);
     if (wmTs !== null) {
       const candidate = BigInt(wmTs);
-      if (candidate > this.currentWatermark) {
+      if (!this.hasWatermark || candidate > this.currentWatermark) {
         this.currentWatermark = candidate;
+        this.hasWatermark = true;
         return { isLate: false, watermark: new Watermark(this.currentWatermark) };
       }
     }
 
     const ts = BigInt(record.timestamp);
-    const isLate = this.currentWatermark > 0n && ts < this.currentWatermark;
+    const isLate = this.hasWatermark && ts < this.currentWatermark;
     return { isLate, watermark: null };
   }
 }
