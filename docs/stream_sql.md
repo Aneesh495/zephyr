@@ -56,6 +56,26 @@ FROM orders
 JOIN shipments ON orders.id = shipments.order_id WITHIN 15 MINUTES;
 ```
 
+### Event-time LEFT operator
+
+The exported JavaScript `StreamJoinOperator` supports `joinType: "LEFT"`.
+Its `processLeft` and `processRight` methods return all matching pairs as
+inputs arrive. An unmatched left event is not emitted prematurely: at a
+global watermark W, a left timestamp L can be finalized only when
+L + withinMs < W. At equality a right input at W remains admissible, so the
+boundary must be retained. The caller advances a lower bound valid for both
+inputs via `evictExpired(W)` and consumes its returned null-extended rows
+(`right: null`, original left timestamp and key). Inputs strictly below W
+are discarded and regressive watermarks cannot reopen finalized intervals.
+This is the bounded in-memory operator API; it does not establish distributed
+watermark generation, persistence or SQL planner integration.
+
+One match flag per left occurrence (not per key or object identity) prevents
+premature null output or suppression of duplicate inputs. Matching remains
+key-local linear scan; eviction is linear in buffered records and releases
+flags with their events. Native tests compare twelve arrival permutations
+and progressive watermark closure against an offline LEFT equi-join oracle.
+
 ---
 
 ## Complex Event Processing (CEP) Syntax
